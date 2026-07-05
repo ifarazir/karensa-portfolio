@@ -211,6 +211,12 @@ export default async function LocaleLayout({
             __html: JSON.stringify(structuredData(locale)),
           }}
         />
+        <Script
+          src="https://analytics.karensa.ir/script.js"
+          data-website-id="df4081a6-b434-47c3-9447-7de6bd88e922"
+          strategy="afterInteractive"
+          defer
+        />
       </head>
       <body className={`${YekanBakh.variable} ${Tahrir.variable} font-sans antialiased`}>
         <Analytics />
