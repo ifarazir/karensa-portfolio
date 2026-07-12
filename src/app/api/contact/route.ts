@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 type ContactPayload = {
   name?: string;
   email?: string;
+  phone?: string;
   subject?: string;
   message?: string;
 };
@@ -13,8 +14,7 @@ function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/>/g, "&gt;");
 }
 
 export async function POST(request: Request) {
@@ -27,6 +27,7 @@ export async function POST(request: Request) {
 
   const name = body.name?.trim();
   const email = body.email?.trim();
+  const phone = body.phone?.trim();
   const subject = body.subject?.trim() || "New project inquiry";
   const message = body.message?.trim();
 
@@ -34,46 +35,45 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid_fields" }, { status: 400 });
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  const to = process.env.CONTACT_EMAIL ?? "info@karensastudio.com";
-  const from = process.env.CONTACT_FROM ?? "Karensa Studio <onboarding@resend.dev>";
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
 
-  // Without a configured mail provider we still accept the submission so the
-  // UI works in development; configure RESEND_API_KEY to actually deliver mail.
-  if (!apiKey) {
+  // Without a configured bot we still accept the submission so the UI works in
+  // development; set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to actually deliver.
+  if (!token || !chatId) {
     console.warn(
-      "[contact] RESEND_API_KEY is not set — message logged but not delivered:",
+      "[contact] TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set — message logged but not delivered:",
       { name, email, subject }
     );
     return NextResponse.json({ ok: true, delivered: false });
   }
 
+  const text =
+    `<b>📬 New contact form submission</b>\n\n` +
+    `<b>Name:</b> ${escapeHtml(name)}\n` +
+    `<b>Email:</b> ${escapeHtml(email)}\n` +
+    (phone ? `<b>Phone:</b> ${escapeHtml(phone)}\n` : "") +
+    `<b>Subject:</b> ${escapeHtml(subject)}\n\n` +
+    `<b>Message:</b>\n${escapeHtml(message)}`;
+
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to,
-        reply_to: email,
-        subject: `[Karensa] ${subject}`,
-        html: `
-          <h2>New contact form submission</h2>
-          <p><strong>Name:</strong> ${escapeHtml(name)}</p>
-          <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-          <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
-          <p><strong>Message:</strong></p>
-          <p>${escapeHtml(message).replace(/\n/g, "<br/>")}</p>
-        `,
-      }),
-    });
+    const res = await fetch(
+      `https://api.telegram.org/bot${token}/sendMessage`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          parse_mode: "HTML",
+          disable_web_page_preview: true,
+        }),
+      }
+    );
 
     if (!res.ok) {
       const detail = await res.text();
-      console.error("[contact] Resend error:", res.status, detail);
+      console.error("[contact] Telegram error:", res.status, detail);
       return NextResponse.json({ error: "send_failed" }, { status: 502 });
     }
 
