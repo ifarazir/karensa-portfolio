@@ -22,6 +22,26 @@ export const projectsData: YearProject[] = [
       {
         index: 10,
         title: {
+          fa: "بول",
+          en: "BOWL",
+        },
+        description: {
+          fa: "بول با الهام از پوکه‌بول‌های هاوایی و پس از سال‌ها فعالیت آنلاین، حالا به یک کافه‌بیسترو تبدیل شده که غذا و قهوه در آن اهمیتی برابر دارند. زبان بصری مینیمال و صنعتی آن، بر پایه بتن، فلز و سطوح خام، فضایی آرام برای مکث میان رفت‌وآمد روزمره می‌سازد.",
+          en: "Inspired by Hawaiian poke bowls and shaped through years of online-only operation, Bowl is now a cafe-bistro where food and coffee matter equally. Its minimal, industrial language of concrete, metal and raw surfaces makes an in-between space designed for everyday rituals and quiet return.",
+        },
+        technologies: ["NextJS", "Tailwind", "Shadcn/ui", "GSAP", "SEO"],
+        image: "/images/projects/bowl-mockup.jpg",
+        link: "https://bowl.ir/",
+      },
+    ],
+  },
+  {
+    index: 120,
+    title: "1405",
+    projects: [
+      {
+        index: 10,
+        title: {
           fa: "برگر هایم",
           en: "BurgerHeim",
         },
@@ -46,6 +66,48 @@ export const projectsData: YearProject[] = [
         technologies: ["NextJS", "DirectUs", "Tailwind", "FramerMotion"],
         image: "/images/projects/barabar-mockup.jpg",
         link: "https://barabargroups.com/",
+      },
+      {
+        index: 30,
+        title: {
+          fa: "رستوران جو",
+          en: "Jo Restaurant",
+        },
+        description: {
+          fa: "رستوران جو با شعار «سبک زندگی با طعم خوش»، مجموعه‌ای از رستوران، کافه و پیتزا با شعبه‌های متعدد است. وب‌سایت جو منوی محصولات، معرفی شعب، باشگاه مشتریان، سفارش آنلاین، بلاگ و فرصت‌های شغلی مجموعه را در یک تجربه یکپارچه کنار هم آورده است.",
+          en: "Jo is a group of restaurants, cafes and pizzerias with several branches, built around the motto 'a lifestyle with good taste'. The site brings the menu, branch guide, customer club, online ordering, magazine and career openings together into a single, coherent experience.",
+        },
+        technologies: ["React", "NextJS", "Shadcn/ui", "GSAP"],
+        image: "/images/projects/jofood-mockup.jpg",
+        link: "https://jofood.ir/",
+      },
+      {
+        index: 40,
+        title: {
+          fa: "کیمن مه‌آبادی",
+          en: "Keiman Mahabadi",
+        },
+        description: {
+          fa: "کیمن مه‌آبادی، نقاش و طراح ساکن تهران، آثارش را از دل انبوه تصاویر رسانه‌ها و شبکه‌های اجتماعی می‌سازد و با جدا کردن تصویر از بستر اصلی‌اش، زمینه‌ای تازه برای دیدن آن می‌آفریند. وب‌سایت دوزبانه او آرشیو آثار، نمایشگاه‌ها، اخبار و فروشگاه را در قالبی مینیمال ارائه می‌کند.",
+          en: "Keiman Mahabadi is a painter and draughtsman based in Tehran who builds his work from the flood of images circulating in media and social networks, separating them from their context to open a new way of looking. His bilingual site presents the artwork archive, exhibitions, news and shop in a deliberately minimal frame.",
+        },
+        technologies: ["React", "NextJS", "Shadcn/ui", "GSAP"],
+        image: "/images/projects/keiman-mockup.jpg",
+        link: "https://keiman.darkube.ir/en",
+      },
+      {
+        index: 50,
+        title: {
+          fa: "آشپزخانه چاباتا",
+          en: "Ciabatta Cucina",
+        },
+        description: {
+          fa: "آشپزخانه چاباتا با آشپزی ایتالیایی و فضایی که موسیقی بخش جدانشدنی آن است، تجربه‌ای فراتر از یک منو ارائه می‌دهد. وب‌سایت چاباتا در کنار منوی کامل، پلی‌لیست‌های روزانه و «شنیدنی‌های چاباتا» را هم در دسترس مخاطب قرار می‌دهد.",
+          en: "Ciabatta Cucina pairs Italian cooking with a room where music is part of the recipe. Alongside the full menu, its website carries the daily playlists and the 'Ciabatta listening' selection, extending the restaurant's atmosphere onto the web.",
+        },
+        technologies: ["React", "NextJS", "Shadcn/ui", "GSAP"],
+        image: "/images/projects/ciabatta-mockup.jpg",
+        link: "https://ciabattacucina.ir/",
       },
     ],
   },
