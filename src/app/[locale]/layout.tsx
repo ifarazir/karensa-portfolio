@@ -35,10 +35,10 @@ const SITE_URL = "https://karensastudio.com";
 
 const SEO = {
   fa: {
-    title: "استودیو کارنسا | طراحی و توسعه وب‌سایت، اپلیکیشن و سیستم ERP",
+    title: "استودیو کارنسا | طراحی و توسعه‌ی وب‌سایت، اپلیکیشن و سیستم ERP",
     template: "%s | استودیو کارنسا",
     description:
-      "استودیوی نرم‌افزار کارنسا؛ طراحی و توسعه‌ی وب‌سایت، وب‌اپلیکیشن، اپلیکیشن موبایل و سیستم‌های ERP. بیش از ۱۰ سال تجربه و بیش از ۳۰ پروژه‌ی موفق، از ایده تا محصول نهایی.",
+      "کارنسا استودیوی نرم‌افزار است و از سال ۱۳۹۴ وب‌سایت، وب‌اپلیکیشن، اپلیکیشن موبایل و سیستم ERP طراحی می‌کند و می‌سازد.",
     keywords: [
       "استودیو کارنسا",
       "طراحی سایت",
@@ -58,7 +58,7 @@ const SEO = {
     title: "Karensa Studio | Websites, Web Apps & ERP Systems",
     template: "%s | Karensa Studio",
     description:
-      "Karensa is a software studio designing and building websites, web apps, mobile apps and ERP systems. 10+ years of experience and 30+ shipped projects — from the first idea to production.",
+      "Karensa is a software studio that has designed and built websites, web apps, mobile apps and ERP systems since 2015.",
     keywords: [
       "Karensa Studio",
       "software studio",

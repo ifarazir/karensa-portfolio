@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Mail, Phone, Globe, MapPin, ArrowRight, Check, Loader2 } from "lucide-react";
@@ -13,9 +13,23 @@ const STUDIO_URL = "https://karensastudio.com/";
 
 type Status = "idle" | "loading" | "success" | "error";
 
-export default function Contact() {
+type ContactProps = {
+  /** Overrides for pages that use the form for something specific, like a product demo. */
+  title?: string;
+  subtitle?: string;
+  subject?: string;
+};
+
+export default function Contact({ title, subtitle, subject }: ContactProps = {}) {
   const t = useTranslations();
   const [status, setStatus] = useState<Status>("idle");
+  const subjectRef = useRef<HTMLInputElement>(null);
+
+  // A link like /fa?subject=...#contact pre-fills the subject field.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("subject");
+    if (fromUrl && subjectRef.current) subjectRef.current.value = fromUrl;
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -51,10 +65,10 @@ export default function Contact() {
             <div className="pointer-events-none absolute inset-0 -z-10 bg-dots opacity-40" />
             <div>
               <h2 className="text-balance text-4xl font-extrabold tracking-tighter sm:text-5xl">
-                {t("contact.title")}
+                {title ?? t("contact.title")}
               </h2>
               <p className="mt-4 max-w-md text-balance text-muted-foreground">
-                {t("contact.subtitle")}
+                {subtitle ?? t("contact.subtitle")}
               </p>
             </div>
 
@@ -175,8 +189,10 @@ export default function Contact() {
                     {t("contact.form.subject")}
                   </label>
                   <input
+                    ref={subjectRef}
                     id="subject"
                     name="subject"
+                    defaultValue={subject}
                     placeholder={t("contact.form.subjectPlaceholder")}
                     className={fieldClass}
                   />

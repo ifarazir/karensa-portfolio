@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import WindowBar from "./WindowBar";
 import { getAllProjects } from "@/lib/featured-projects";
@@ -68,7 +69,7 @@ function Cell({ brand }: { brand: Brand }) {
 }
 
 /**
- * Infinite, never-pausing logo marquee built with a CSS keyframe animation
+ * Infinite logo marquee (paused off screen) built with a CSS keyframe animation
  * (NOT the deprecated <marquee> element). The track holds two copies of the
  * items and slides by -50%, so the loop is seamless. Direction is flipped per
  * row via `animation-direction`.
@@ -77,22 +78,26 @@ function MarqueeRow({
   items,
   duration,
   reverse = false,
+  paused,
 }: {
   items: Brand[];
   duration: number;
   reverse?: boolean;
+  /** Paused while the section is off screen, so it costs nothing during the rest of the scroll. */
+  paused: boolean;
 }) {
   return (
     <div className="relative overflow-hidden mask-fade-x" dir="ltr">
       <div
-        className="flex w-max gap-3"
+        className="clients-track flex w-max gap-3"
         style={{
           animationName: "clients-marquee",
           animationDuration: `${duration}s`,
           animationTimingFunction: "linear",
           animationIterationCount: "infinite",
           animationDirection: reverse ? "reverse" : "normal",
-          willChange: "transform",
+          animationPlayState: paused ? "paused" : "running",
+          willChange: paused ? "auto" : "transform",
         }}
       >
         {[...items, ...items].map((brand, i) => (
@@ -117,8 +122,18 @@ export default function Clients() {
   const row1 = all.filter((_, i) => i % 2 === 0);
   const row2 = all.filter((_, i) => i % 2 === 1);
 
+  const sectionRef = useRef<HTMLElement>(null);
+  const [onScreen, setOnScreen] = useState(false);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <section id="clients">
+    <section id="clients" ref={sectionRef}>
       <WindowBar label={t("windows.clients")} />
       <div className="container-x py-16 sm:py-20">
         <p className="mb-10 text-center text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -126,9 +141,9 @@ export default function Clients() {
         </p>
         <div className="flex flex-col gap-3">
           {/* row 1 → left to right */}
-          <MarqueeRow items={row1} duration={45} reverse />
+          <MarqueeRow items={row1} duration={45} reverse paused={!onScreen} />
           {/* row 2 → right to left */}
-          <MarqueeRow items={row2} duration={55} />
+          <MarqueeRow items={row2} duration={55} paused={!onScreen} />
         </div>
       </div>
     </section>

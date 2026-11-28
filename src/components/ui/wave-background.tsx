@@ -46,6 +46,7 @@ export function Waves({
     const linesRef = useRef<Point[][]>([])
     const noiseRef = useRef<((x: number, y: number) => number) | null>(null)
     const rafRef = useRef<number | null>(null)
+    const runningRef = useRef(false)
     const boundingRef = useRef<DOMRect | null>(null)
 
     // Initialization
@@ -65,11 +66,39 @@ export function Waves({
         const container = containerRef.current
         container.addEventListener('touchmove', onTouchMove, { passive: false })
 
-        // Start animation
-        rafRef.current = requestAnimationFrame(tick)
+        // The loop rewrites every path on each frame, so it only runs while the
+        // waves are on screen and the tab is visible; reduced motion gets one still frame.
+        const start = () => {
+            if (runningRef.current) return
+            runningRef.current = true
+            rafRef.current = requestAnimationFrame(tick)
+        }
+        const stop = () => {
+            runningRef.current = false
+            if (rafRef.current) cancelAnimationFrame(rafRef.current)
+            rafRef.current = null
+        }
+
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        let onScreen = false
+        const sync = () => (onScreen && !document.hidden ? start() : stop())
+        const observer = new IntersectionObserver(([entry]) => {
+            onScreen = entry.isIntersecting
+            sync()
+        })
+
+        if (reduceMotion) {
+            movePoints(0)
+            drawLines()
+        } else {
+            observer.observe(container)
+            document.addEventListener('visibilitychange', sync)
+        }
 
         return () => {
-            if (rafRef.current) cancelAnimationFrame(rafRef.current)
+            stop()
+            observer.disconnect()
+            document.removeEventListener('visibilitychange', sync)
             window.removeEventListener('resize', onResize)
             window.removeEventListener('mousemove', onMouseMove)
             container?.removeEventListener('touchmove', onTouchMove)
@@ -302,7 +331,7 @@ export function Waves({
         movePoints(time)
         drawLines()
 
-        rafRef.current = requestAnimationFrame(tick)
+        if (runningRef.current) rafRef.current = requestAnimationFrame(tick)
     }
 
     return (

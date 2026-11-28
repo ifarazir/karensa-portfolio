@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!project) return {};
   const loc = (locale === "fa" ? "fa" : "en") as "fa" | "en";
   return {
-    title: `${project.title[loc]} — Karensa Studio`,
+    title: `${project.title[loc]} | Karensa Studio`,
     description: project.description[loc],
   };
 }

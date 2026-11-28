@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const alt = "Karensa Studio — software studio building websites, web apps and ERP systems";
+export const alt = "Karensa Studio, a software studio building websites, web apps and ERP systems";
 
 export default function OpengraphImage() {
   return new ImageResponse(

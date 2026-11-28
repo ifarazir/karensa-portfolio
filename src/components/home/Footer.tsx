@@ -13,6 +13,7 @@ export default function Footer() {
 
   const pageLinks = [
     { href: `/${locale}#services`, label: t("nav.services") },
+    { href: `/${locale}#products`, label: t("nav.products") },
     { href: `/${locale}#work`, label: t("nav.work") },
     { href: `/${locale}#contact`, label: t("nav.contact") },
   ];

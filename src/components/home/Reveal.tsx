@@ -43,7 +43,9 @@ export default function Reveal({
           observer.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
+      // Start a little before the block enters the viewport, so a fast scroll
+      // never lands on an empty, still-transparent area.
+      { threshold: 0, rootMargin: "0px 0px 15% 0px" }
     );
 
     observer.observe(el);
@@ -60,7 +62,7 @@ export default function Reveal({
         transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
       }}
       className={cn(
-        "transition-all duration-700 motion-reduce:transition-none",
+        "transition-[opacity,transform] duration-500 motion-reduce:transition-none",
         visible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-6",

@@ -8,6 +8,7 @@
     "process": "Process",
     "contact": "Contact",
     "services": "Services",
+    "products": "Products",
     "work": "Work",
     "cta": "Start a project"
   },
@@ -17,13 +18,15 @@
     "services": "Services",
     "work": "Selected work",
     "contact": "Contact",
-    "caseStudy": "Case study"
+    "caseStudy": "Case study",
+    "products": "Products",
+    "product": "Product"
   },
   "hero": {
     "badge": "Available for new projects",
     "titleLead": "We design and build",
     "titleAccent": "platforms that work.",
-    "subtitle": "Karensa is a software studio. We build websites, web apps, and ERP systems — from the first idea to production.",
+    "subtitle": "Karensa is a software studio. We build websites, web apps and ERP systems, from the first idea to production.",
     "ctaPrimary": "Start a project",
     "ctaSecondary": "View our work",
     "proof": "{count}+ projects since 2015",
@@ -38,11 +41,11 @@
   "services": {
     "eyebrow": "What we do",
     "title": "What we build",
-    "subtitle": "From websites to internal systems — one team across design and engineering.",
+    "subtitle": "From websites to internal systems, with one team across design and engineering.",
     "items": {
       "web": {
         "title": "Web Design & Development",
-        "desc": "Marketing sites, e-commerce and landing pages built with Next.js and Tailwind — fast to load and easy to maintain."
+        "desc": "Marketing sites, e-commerce and landing pages built with Next.js and Tailwind: fast to load and easy to maintain."
       },
       "apps": {
         "title": "Web Applications",
@@ -66,6 +69,22 @@
       }
     }
   },
+  "products": {
+    "title": "Our own products",
+    "subtitle": "Software we build and run ourselves, which businesses use on a subscription.",
+    "open": "Read about {name}",
+    "madeFor": "Made for",
+    "modules": "What it does",
+    "gallery": "More screens",
+    "stack": "Built with",
+    "madeBy": "Built and supported by Karensa Studio",
+    "back": "All products",
+    "demoTitle": "Request a {name} demo",
+    "demoSubtitle": "Tell us about your business and we will get in touch to set up a demo.",
+    "included": "Included",
+    "notIncluded": "Not included",
+    "other": "Our other product"
+  },
   "work": {
     "eyebrow": "Selected work",
     "title": "Recent work",
@@ -78,7 +97,7 @@
     "eyebrow": "Get in touch",
     "title": "Tell us about your project",
     "subtitle": "Send a few details and we'll reply within one business day.",
-    "location": "Tehran — working remotely worldwide",
+    "location": "Tehran, working remotely worldwide",
     "phone": "+989392676126",
     "form": {
       "name": "Name",
@@ -94,7 +113,7 @@
       "submit": "Send message",
       "sending": "Sending…",
       "successTitle": "Message sent",
-      "success": "Thanks — we'll get back to you shortly.",
+      "success": "Thanks, we'll get back to you shortly.",
       "error": "Something went wrong. Please try again or email us directly.",
       "again": "Send another message"
     }

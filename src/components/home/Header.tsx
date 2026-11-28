@@ -25,6 +25,7 @@ export default function Header() {
 
   const links = [
     { href: `/${locale}#services`, label: t("nav.services") },
+    { href: `/${locale}#products`, label: t("nav.products") },
     { href: `/${locale}#work`, label: t("nav.work") },
     { href: `/${locale}#contact`, label: t("nav.contact") },
   ];
@@ -32,7 +33,7 @@ export default function Header() {
   return (
     <header
       className={`sticky top-0 z-50 border-b border-border transition-colors duration-300 ${
-        scrolled ? "bg-background/80 backdrop-blur-xl" : "bg-background"
+        scrolled ? "bg-background/85 backdrop-blur-md" : "bg-background"
       }`}
     >
       <div className="container-x flex h-16 items-center justify-between gap-4">

@@ -222,6 +222,12 @@
 /* Clients logo marquee. CSS keyframe animation (not the deprecated <marquee>
    element). Track holds two copies of the items, so sliding by -50% loops
    seamlessly. It never pauses on hover/click because there is no JS involved. */
+@media (prefers-reduced-motion: reduce) {
+  .clients-track {
+    animation: none !important;
+  }
+}
+
 @keyframes clients-marquee {
   from {
     transform: translateX(0);
