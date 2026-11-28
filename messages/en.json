@@ -1,7 +1,7 @@
 {
   "metadata": {
     "title": "Karensa Studio",
-    "description": "Software studio building websites, web apps and ERP systems."
+    "description": "Karensa is a software studio that builds websites, web apps, mobile apps and ERP systems."
   },
   "nav": {
     "website": "Studio Website",
@@ -25,10 +25,10 @@
   "hero": {
     "badge": "Available for new projects",
     "titleLead": "We design and build",
-    "titleAccent": "platforms that work.",
-    "subtitle": "Karensa is a software studio. We build websites, web apps and ERP systems, from the first idea to production.",
+    "titleAccent": "software you work with every day.",
+    "subtitle": "Karensa is a software studio. We build websites, web apps, mobile apps and ERP systems, and we do the design and the engineering ourselves.",
     "ctaPrimary": "Start a project",
-    "ctaSecondary": "View our work",
+    "ctaSecondary": "See our work",
     "proof": "{count}+ projects since 2015",
     "clientsLabel": "Brands we've built for"
   },
@@ -36,12 +36,12 @@
     "projects": "Projects shipped",
     "years": "Years building",
     "tech": "Technologies",
-    "commitment": "Hours of commitment"
+    "commitment": "Hours of work"
   },
   "services": {
     "eyebrow": "What we do",
     "title": "What we build",
-    "subtitle": "From websites to internal systems, with one team across design and engineering.",
+    "subtitle": "One team handles both the design and the engineering of every project.",
     "items": {
       "web": {
         "title": "Web Design & Development",
@@ -49,19 +49,19 @@
       },
       "apps": {
         "title": "Web Applications",
-        "desc": "Dashboards, platforms and SaaS products built for performance and scale."
+        "desc": "Dashboards, admin panels and SaaS products, built from the interface down to the server and database."
       },
       "erp": {
         "title": "ERP & Business Systems",
-        "desc": "Custom ERP platforms and internal tools for operations, sales, finance and inventory."
+        "desc": "Custom ERP systems and internal tools for production, sales, finance and inventory, like Mahtab and Hayk's production ERP."
       },
       "cms": {
-        "title": "CMS & Content Platforms",
-        "desc": "Editor-friendly sites on PayloadCMS, Directus, WordPress and headless setups."
+        "title": "Content Management",
+        "desc": "Sites your own content team can edit easily, on PayloadCMS, Directus or WordPress, with a headless setup."
       },
       "mobile": {
         "title": "Mobile Applications",
-        "desc": "iOS and Android apps with React Native, ready for production."
+        "desc": "iOS and Android apps built with React Native and Expo and prepared for the app stores."
       },
       "social": {
         "title": "Photography & Social Media",
@@ -130,7 +130,7 @@
     "more": "More projects"
   },
   "footer": {
-    "tagline": "A software studio building websites, web apps and ERP systems.",
+    "tagline": "A software studio building websites, web apps, mobile apps and ERP systems.",
     "explore": "Explore",
     "studio": "Studio",
     "rights": "All rights reserved.",

@@ -121,8 +121,8 @@ export const products: Product[] = [
       {
         title: { fa: "کار بالینی", en: "Clinical work" },
         body: {
-          fa: "ویزیت با یادداشت SOAP، علائم حیاتی و قالب‌های آماده ثبت می‌شود. نسخه از بانک دارو پیچیده می‌شود، جواب آزمایش کنار بازه‌ی مرجعش می‌نشیند و تصویر DICOM همان‌جا در مرورگر باز می‌شود.",
-          en: "Visits are recorded as SOAP notes with vitals and ready-made templates. Prescriptions come from the drug bank, lab results sit next to their reference ranges, and DICOM images open right in the browser.",
+          fa: "پزشک ویزیت را با یادداشت SOAP، علائم حیاتی و قالب‌های آماده ثبت می‌کند و نسخه را از بانک دارو می‌نویسد. جواب آزمایش کنار بازه‌ی مرجعش می‌نشیند و تصویر DICOM همان‌جا در مرورگر باز می‌شود.",
+          en: "Vets record visits as SOAP notes with vitals and ready-made templates, and write prescriptions from the drug bank. Lab results sit next to their reference ranges, and DICOM images open right in the browser.",
         },
         points: [
           { fa: "ویزیت با یادداشت SOAP و علائم حیاتی", en: "Visits with SOAP notes and vitals" },
@@ -154,8 +154,8 @@ export const products: Product[] = [
       {
         title: { fa: "صندوق، انبار و گزارش", en: "Billing, stock and reports" },
         body: {
-          fa: "صورت‌حساب از خدمات و داروهای ثبت‌شده ساخته می‌شود و به صندوق می‌رسد. انبار دارو و کالا با شماره‌ی بچ و تاریخ انقضا نگه داشته می‌شود و گزارش‌ها درآمد و پرفروش‌ترین خدمات را نشان می‌دهند.",
-          en: "Invoices are built from the services and drugs already recorded and land in the till. Drug and supply stock is tracked by batch and expiry date, and reports show revenue and the best-selling services.",
+          fa: "پنجه صورت‌حساب را از خدمات و داروهای ثبت‌شده می‌سازد و به صندوق می‌فرستد. موجودی دارو و کالا را با شماره‌ی بچ و تاریخ انقضا نگه می‌دارد و گزارش‌هایش درآمد و پرفروش‌ترین خدمات را نشان می‌دهند.",
+          en: "Panjeh builds invoices from the services and drugs already recorded and sends them to the till. It tracks drug and supply stock by batch and expiry date, and its reports show revenue and the best-selling services.",
         },
         points: [
           { fa: "صورت‌حساب ریالی و صندوق", en: "Invoices in rials and a cash register" },
@@ -172,8 +172,8 @@ export const products: Product[] = [
     flow: {
       title: { fa: "کاتب پنجه", en: "The Panjeh scribe" },
       intro: {
-        fa: "شش کار هوش مصنوعی در پنجه ساخته شده است. همه پیش‌نویس می‌دهند و تصمیم آخر با پزشک است.",
-        en: "Six AI features are built into Panjeh. Each one produces a draft, and the vet makes the final call.",
+        fa: "شش کار هوش مصنوعی در پنجه ساخته‌ایم. همه پیش‌نویس می‌دهند و تصمیم آخر با پزشک است.",
+        en: "We built six AI features into Panjeh. Each one produces a draft, and the vet makes the final call.",
       },
       steps: [
         {
@@ -225,8 +225,8 @@ export const products: Product[] = [
         { label: { fa: "چند شعبه", en: "Multiple branches" }, values: [no, no, yes] },
       ],
       note: {
-        fa: "قیمت هر پلن به تعداد پزشک‌های اضافه و دوره‌ی ماهانه یا سالانه بستگی دارد و بعد از تماس اعلام می‌شود.",
-        en: "Each plan's price depends on extra vets and monthly or yearly billing, and is quoted after we talk.",
+        fa: "قیمت هر پلن به تعداد پزشک‌های اضافه و دوره‌ی ماهانه یا سالانه بستگی دارد و آن را بعد از تماس اعلام می‌کنیم.",
+        en: "Each plan's price depends on extra vets and monthly or yearly billing, and we quote it after we talk.",
       },
       link: {
         label: { fa: "صفحه‌ی پلن‌ها در سایت پنجه", en: "Plans page on the Panjeh site" },
@@ -333,8 +333,8 @@ export const products: Product[] = [
       {
         title: { fa: "سالن", en: "The floor" },
         body: {
-          fa: "چیدمان میزهای سالن روی نقشه کشیده می‌شود و صف انتظار، مهمان‌هایی را که میز خالی نیافته‌اند نگه می‌دارد. محدوده‌های ارسال هم برای سفارش‌های بیرون‌بر تعریف می‌شوند.",
-          en: "The table layout is drawn on a floor plan, and the waitlist keeps track of guests waiting for a free table. Delivery zones are set up for takeaway orders.",
+          fa: "کافه چیدمان میزهایش را روی نقشه می‌کشد و صف انتظار، مهمان‌هایی را که میز خالی نیافته‌اند نگه می‌دارد. محدوده‌های ارسال هم برای سفارش‌های بیرون‌بر تعریف می‌شوند.",
+          en: "The cafe draws its table layout on a floor plan, and the waitlist keeps track of guests waiting for a free table. Delivery zones are set up for takeaway orders.",
         },
         points: [
           { fa: "نقشه‌ی میزها", en: "A table map" },
@@ -396,8 +396,8 @@ export const products: Product[] = [
     pricing: {
       title: { fa: "قیمت", en: "Pricing" },
       intro: {
-        fa: "مگنت‌فود فهرست قیمت عمومی ندارد. پلن‌ها بر اساس ماژول‌ها چیده می‌شوند، از منوی دیجیتال تا صندوق، آشپزخانه و مدیریت سالن، و قیمت بعد از دمو اعلام می‌شود. این‌ها روی قیمت اثر دارند:",
-        en: "MagnetFood has no public price list. Plans are built from modules, from a digital menu up to the till, the kitchen and floor management, and the price is quoted after a demo. These affect it:",
+        fa: "مگنت‌فود فهرست قیمت عمومی ندارد. پلن را بر اساس ماژول‌ها می‌چینیم، از منوی دیجیتال تا صندوق، آشپزخانه و مدیریت سالن، و قیمت را بعد از دمو اعلام می‌کنیم. این‌ها روی قیمت اثر دارند:",
+        en: "MagnetFood has no public price list. We put each plan together from modules, from a digital menu up to the till, the kitchen and floor management, and quote the price after a demo. These affect it:",
       },
       items: [
         { fa: "ماژول‌هایی که روشن می‌شوند", en: "Which modules are switched on" },
