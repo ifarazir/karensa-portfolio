@@ -1,11 +1,29 @@
+type Localized = { fa: string; en: string };
+
+export interface CaseStudySection {
+  title: Localized;
+  body: Localized;
+}
+
+export interface ProjectScreenshot {
+  src: string;
+  caption: Localized;
+}
+
 export interface Project {
   index: number;
-  title: { fa: string; en: string };
+  title: Localized;
   title_badge?: string;
-  description: { fa: string; en: string };
+  description: Localized;
   technologies: string[];
   image: string;
   link: string;
+  /** Shown in the case study's details column, e.g. "Manufacturing ERP". */
+  type?: Localized;
+  /** Long-form sections under the overview on the case study page. */
+  caseStudy?: CaseStudySection[];
+  /** Product screens shown as a gallery on the case study page. */
+  screenshots?: ProjectScreenshot[];
 }
 
 export interface YearProject {
@@ -22,16 +40,94 @@ export const projectsData: YearProject[] = [
       {
         index: 10,
         title: {
-          fa: "بول",
-          en: "BOWL",
+          fa: "مهتاب",
+          en: "Mahtab",
+        },
+        type: {
+          fa: "ERP تولیدی",
+          en: "Manufacturing ERP",
         },
         description: {
-          fa: "بول با الهام از پوکه‌بول‌های هاوایی و پس از سال‌ها فعالیت آنلاین، حالا به یک کافه‌بیسترو تبدیل شده که غذا و قهوه در آن اهمیتی برابر دارند. زبان بصری مینیمال و صنعتی آن، بر پایه بتن، فلز و سطوح خام، فضایی آرام برای مکث میان رفت‌وآمد روزمره می‌سازد.",
-          en: "Inspired by Hawaiian poke bowls and shaped through years of online-only operation, Bowl is now a cafe-bistro where food and coffee matter equally. Its minimal, industrial language of concrete, metal and raw surfaces makes an in-between space designed for everyday rituals and quiet return.",
+          fa: "مهتاب سامانه‌ی مدیریت تولید، استهلاک و قیمت تمام‌شده‌ی کارخانه‌ای است که تجهیزات مصرفی پزشکی می‌سازد. برنامه‌ریزی تولید، آمار روزانه‌ی خط، تعمیرات، کیفیت، هزینه‌ها و گزارش‌های مدیریت حالا در یک پنل فارسی کنار هم جمع شده‌اند و جای فایل‌های پراکنده‌ی Access و اکسل را گرفته‌اند.",
+          en: "Mahtab is the production, depreciation and costing system of a medical consumables manufacturer. Production planning, daily line statistics, maintenance, quality, expenses and management reporting now share one Persian, right-to-left panel that replaced scattered Access databases and Excel sheets.",
         },
-        technologies: ["NextJS", "Tailwind", "Shadcn/ui", "GSAP", "SEO"],
-        image: "/images/projects/bowl-mockup.jpg",
-        link: "https://bowl.ir/",
+        caseStudy: [
+          {
+            title: { fa: "چالش", en: "The challenge" },
+            body: {
+              fa: "داده‌های کارخانه سال‌ها در چند فایل Access و اکسل جدا از هم نگه‌داری می‌شد و هر فایل کدگذاری خودش را داشت. یک قالب یا قطعه در فایل تولید یک کد داشت و در فایل قیمت کدی دیگر. قیمت تمام‌شده را فرمول‌های داخل Access حساب می‌کردند و برای هر گزارش مدیریتی باید عددهای چند فایل را کنار هم می‌گذاشتند.",
+              en: "For years the factory's data lived in separate Access files and Excel sheets, each with its own coding. A mold or part had one code in the production file and another in the price file. Unit costs came from formulas inside Access, and every management report meant putting numbers from several files side by side.",
+            },
+          },
+          {
+            title: { fa: "چه ساختیم", en: "What we built" },
+            body: {
+              fa: "مهتاب را ماژول‌به‌ماژول و هم‌پای کار روزانه‌ی کارخانه ساختیم:\n• داده‌ی پایه: مواد، قطعه‌ها، محصولات، قالب‌ها، ماشین‌ها و پرسنل\n• تولید: درخواست و کارت تولید، ثبت روزانه‌ی آمار خط و مونتاژ، داشبورد OEE\n• تعمیرات و نگهداری: درخواست تعمیر، کارنامه‌ی هر ماشین و تقویم نگهداری\n• کیفیت: طرح آزمون، پارامترهای کنترلی و بازرسی\n• قیمت‌گذاری: موتوری که قیمت تمام‌شده را از شش جزء هزینه حساب می‌کند و منبع هر قیمت را نگه می‌دارد\n• هزینه‌ی واقعی، فاکتورهای امانی، بارنامه و ارسال، سمپلر و مشتریان\n• گزارش‌های مدیریت، و دستیار هوشمندی که از همه‌ی بخش‌ها جواب می‌دهد، با همان دسترسی‌هایی که خود کاربر دارد",
+              en: "We built Mahtab module by module, alongside the factory's daily work:\n• Master data: materials, parts, products, molds, machines and personnel\n• Production: requests and production cards, daily line and assembly logs, an OEE dashboard\n• Maintenance: repair requests, a record card per machine and a maintenance calendar\n• Quality: test plans, control parameters and inspections\n• Costing: a unit-cost engine with six cost components that keeps the source of every price\n• Actual expenses, consignment invoices, shipping, samplers and customers\n• Management reports, plus an AI assistant that answers across every module with the user's own permissions",
+            },
+          },
+          {
+            title: { fa: "انتقال داده", en: "Data migration" },
+            body: {
+              fa: "داده‌های قدیمی را اول دست‌نخورده به لایه‌ای جدا منتقل کردیم. بعد با قاعده‌هایی که هر بار می‌شود دوباره اجرایشان کرد، آن‌ها را به داده‌ی اصلی تبدیل کردیم. هر قاعده گزارش خودش را دارد: چند ردیف خواند، چند ردیف نوشت و کدام ردیف‌ها را به چه دلیل کنار گذاشت. پیش از جابه‌جایی نهایی، موتور قیمت‌گذاری تازه را موازی با Access اجرا کردیم و نتیجه‌ی هر محصول را با Access سنجیدیم تا هر اختلافی پیش از رفتن روی سیستم جدید روشن شود.",
+              en: "Legacy data was first copied untouched into a separate layer, then turned into master data by rules that can be re-run at any time. Each rule reports what it read, wrote and skipped, and why. Before cutover we ran the new costing engine in parallel with Access and compared the results product by product, so every difference was explained before the factory switched over.",
+            },
+          },
+          {
+            title: { fa: "نتیجه", en: "Outcome" },
+            body: {
+              fa: "حالا برنامه‌ریزی، خط تولید، تعمیرات، کیفیت و حسابداری روی یک داده‌ی مشترک کار می‌کنند و هر کدام فقط بخش‌هایی را می‌بینند که نقششان اجازه می‌دهد. مدیران هم گزارش تولید، توقف‌ها، ضایعات و قیمت تمام‌شده را هر وقت بخواهند، کنار عددهای دوره‌ی قبل می‌بینند. کل پنل راست‌به‌چپ طراحی شده و تاریخ‌ها شمسی است.",
+              en: "Planning, the production floor, maintenance, quality and accounting now work on one shared dataset, and each sees only the sections its role allows. Managers open production, downtime, scrap and unit-cost reports whenever they need them, next to the previous period's numbers. The whole panel is right-to-left, with Jalali dates.",
+            },
+          },
+        ],
+        screenshots: [
+          {
+            src: "/images/projects/mahtab/executive-overview.jpg",
+            caption: {
+              fa: "گزارش‌های مدیریت: مهم‌ترین عددهای تولید، کنار دوره‌ی قبل",
+              en: "Management reports: the key production numbers, next to the previous period",
+            },
+          },
+          {
+            src: "/images/projects/mahtab/modules.jpg",
+            caption: {
+              fa: "صفحه‌ی بخش‌ها؛ هر کاربر فقط بخش‌هایی را می‌بیند که نقشش اجازه می‌دهد",
+              en: "The module launcher; each user sees only the sections their role allows",
+            },
+          },
+          {
+            src: "/images/projects/mahtab/shopfloor-oee.jpg",
+            caption: {
+              fa: "داشبورد OEE: دسترس‌پذیری، کارایی و کیفیت هر ماشین",
+              en: "OEE dashboard: availability, performance and quality per machine",
+            },
+          },
+          {
+            src: "/images/projects/mahtab/executive-stops.jpg",
+            caption: {
+              fa: "زمان توقف هر خط و سهم هر علت از آن",
+              en: "Downtime per line, broken down by cause and share",
+            },
+          },
+          {
+            src: "/images/projects/mahtab/production-orders.jpg",
+            caption: {
+              fa: "درخواست‌های تولید، از ثبت تا صدور و بستن کارت",
+              en: "Production requests, from entry to card issue and close-out",
+            },
+          },
+          {
+            src: "/images/projects/mahtab/sampler-distribution.jpg",
+            caption: {
+              fa: "پراکندگی سمپلرهای فروخته‌شده در استان‌ها",
+              en: "Where sold samplers are, province by province",
+            },
+          },
+        ],
+        technologies: ["NextJS", "Laravel", "PostgreSQL", "Redis", "TanStack", "Shadcn/ui"],
+        image: "/images/projects/mahtab-mockup.jpg",
+        link: "#",
       },
     ],
   },
@@ -39,6 +135,84 @@ export const projectsData: YearProject[] = [
     index: 120,
     title: "1405",
     projects: [
+      {
+        index: 5,
+        title: {
+          fa: "بول",
+          en: "BOWL",
+        },
+        description: {
+          fa: "بول با الهام از پوکه‌بول‌های هاوایی و پس از سال‌ها فعالیت آنلاین، حالا به یک کافه‌بیسترو تبدیل شده که غذا و قهوه در آن اهمیتی برابر دارند. زبان بصری مینیمال و صنعتی آن، بر پایه بتن، فلز و سطوح خام، فضایی آرام برای مکث میان رفت‌وآمد روزمره می‌سازد.",
+          en: "Inspired by Hawaiian poke bowls and shaped through years of online-only operation, Bowl is now a cafe-bistro where food and coffee matter equally. Its minimal, industrial language of concrete, metal and raw surfaces makes an in-between space designed for everyday rituals and quiet return.",
+        },
+        type: {
+          fa: "منوی آنلاین و پنل مدیریت",
+          en: "Digital menu & admin panel",
+        },
+        caseStudy: [
+          {
+            title: { fa: "خواسته", en: "The brief" },
+            body: {
+              fa: "بول منویی می‌خواست که روی گوشی راحت خوانده شود، به فارسی و انگلیسی در دسترس باشد و تیم کافه بتواند قیمت‌ها، عکس‌ها و متن‌هایش را بدون برنامه‌نویس به‌روز کند. منوی بول هم کوچک نیست: ۱۹ دسته دارد، از بول و نودل تا اسپرسو، شیک و کیک.",
+              en: "Bowl wanted a menu that reads well on a phone, works in Persian and English, and lets the café team update prices, photos and copy without a developer. The menu is not small either: 19 categories, from bowls and noodles to espresso, shakes and cakes.",
+            },
+          },
+          {
+            title: { fa: "چه ساختیم", en: "What we built" },
+            body: {
+              fa: "سایت دو نسخه دارد، فارسی و انگلیسی، و هر کدام نشانی خودش را دارد. فهرست دسته‌ها کنار صفحه می‌ماند و با پیمایش، دسته‌ای که در آن هستید روشن می‌شود. حرکت‌ها را با GSAP ساختیم و برای کسانی که در تنظیمات دستگاهشان «کاهش حرکت» را روشن کرده‌اند، کاملاً خاموش می‌شوند.\n\nچیدمان هر دسته از عکس‌هایش درمی‌آید. اگر فقط یک آیتم عکس داشته باشد، همان آیتم کارت پهنی می‌گیرد. اگر چند آیتم عکس داشته باشند، کارت‌ها در یک شبکه کنار هم می‌نشینند و دسته‌ای که هیچ عکسی ندارد، فهرست قیمت ساده نشان می‌دهد. با یک گزینه در تنظیمات هم می‌شود کل سایت را عکس‌محور، تایپوگرافیک یا بدون عکس کرد.",
+              en: "The site comes in Persian and English, each at its own address. The category rail stays beside the page and lights up the section you are in as you scroll. Motion is built with GSAP and switches off entirely for visitors who ask their device for reduced motion.\n\nEach category lays itself out from its photos. A single photographed item gets one wide feature card, several become a card grid, and a category with no photos shows a plain price list. One setting switches the whole site between photo-led, typographic and no-photo layouts.",
+            },
+          },
+          {
+            title: { fa: "پنل مدیریت", en: "Admin panel" },
+            body: {
+              fa: "پشت سایت یک پنل مدیریت فارسی و راست‌به‌چپ است. تیم بول در این پنل دسته‌ها را می‌سازد، با کشیدن و رها کردن مرتبشان می‌کند و برای هر دسته نماد انتخاب می‌کند. آیتم‌ها را با عکس و قیمت اضافه می‌کند و متن‌های دوزبانه، ساعت کاری، راه‌های تماس، رنگ‌های برند و تنظیمات سئو را هم از همین‌جا تغییر می‌دهد. دسترسی‌ها دو سطح دارند: مدیر به همه‌ی بخش‌ها دسترسی دارد و ویراستار می‌تواند بسازد و ویرایش کند، اما چیزی را حذف نمی‌کند.",
+              en: "Behind the site sits a Persian, right-to-left admin panel. The Bowl team creates categories there, reorders them by drag and drop and picks a glyph for each. They add items with photos and prices, and change the bilingual copy, opening hours, contact details, brand colours and SEO settings from the same place. There are two roles: admins can do everything, while editors can create and edit but not delete.",
+            },
+          },
+        ],
+        screenshots: [
+          {
+            src: "/images/projects/bowl/mobile.jpg",
+            caption: {
+              fa: "نسخه‌ی موبایل: صفحه‌ی اول، شبکه‌ی آیتم‌ها و جزئیات هر غذا",
+              en: "On the phone: the opening screen, the item grid and a dish's detail sheet",
+            },
+          },
+          {
+            src: "/images/projects/bowl/bowls.jpg",
+            caption: {
+              fa: "دسته‌ای با چند آیتم عکس‌دار، به شکل شبکه‌ای از کارت‌ها",
+              en: "A category with several photos becomes a card grid",
+            },
+          },
+          {
+            src: "/images/projects/bowl/pricelist.jpg",
+            caption: {
+              fa: "دسته‌ای که عکس ندارد، فهرست قیمت ساده نشان می‌دهد",
+              en: "A category without photos shows a plain price list",
+            },
+          },
+          {
+            src: "/images/projects/bowl/pastry.jpg",
+            caption: {
+              fa: "فهرست کنار صفحه همراه پیمایش جلو می‌رود و دسته‌ی فعلی را نشان می‌دهد",
+              en: "The side rail follows the scroll and marks the current category",
+            },
+          },
+          {
+            src: "/images/projects/bowl/en-hero.jpg",
+            caption: {
+              fa: "نسخه‌ی انگلیسی سایت",
+              en: "The English version of the site",
+            },
+          },
+        ],
+        technologies: ["NextJS", "PostgreSQL", "Prisma", "Tailwind", "Shadcn/ui", "GSAP", "SEO"],
+        image: "/images/projects/bowl-mockup.jpg",
+        link: "https://bowl.ir/",
+      },
       {
         index: 10,
         title: {

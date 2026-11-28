@@ -103,6 +103,17 @@ export default async function CaseStudyPage({ params }: Props) {
                 <p className="mt-4 text-lg leading-relaxed text-foreground/90">
                   {project.description[loc]}
                 </p>
+
+                {project.caseStudy?.map((section) => (
+                  <section key={section.title.en} className="mt-10">
+                    <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      {section.title[loc]}
+                    </h2>
+                    <p className="faNum mt-4 whitespace-pre-line leading-relaxed text-foreground/85">
+                      {section.body[loc]}
+                    </p>
+                  </section>
+                ))}
               </div>
 
               <aside className="lg:border-s lg:border-border lg:ps-10">
@@ -111,6 +122,12 @@ export default async function CaseStudyPage({ params }: Props) {
                 </h2>
 
                 <dl className="mt-5 flex flex-col gap-5 text-sm">
+                  {project.type && (
+                    <div>
+                      <dt className="text-muted-foreground">{t("caseStudy.type")}</dt>
+                      <dd className="mt-1 font-medium">{project.type[loc]}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt className="text-muted-foreground">{t("caseStudy.year")}</dt>
                     <dd className="faNum mt-1 font-medium">
@@ -145,6 +162,40 @@ export default async function CaseStudyPage({ params }: Props) {
                 )}
               </aside>
             </div>
+
+            {project.screenshots && project.screenshots.length > 0 && (
+              <section className="mt-16">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  {t("caseStudy.screens")}
+                </h2>
+                <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-2">
+                  {project.screenshots.map((shot, i) => (
+                    <figure
+                      key={shot.src}
+                      className={i === 0 ? "md:col-span-2" : undefined}
+                    >
+                      <div className="overflow-hidden rounded-xl border border-border bg-secondary/40">
+                        <Image
+                          src={shot.src}
+                          alt={shot.caption[loc]}
+                          width={1600}
+                          height={1000}
+                          sizes={
+                            i === 0
+                              ? "(min-width: 1280px) 1200px, 100vw"
+                              : "(min-width: 768px) 50vw, 100vw"
+                          }
+                          className="h-auto w-full"
+                        />
+                      </div>
+                      <figcaption className="mt-3 text-sm text-muted-foreground">
+                        {shot.caption[loc]}
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </section>
+            )}
           </article>
 
           {/* More projects */}
