@@ -129,6 +129,112 @@ export const projectsData: YearProject[] = [
         image: "/images/projects/mahtab-mockup.jpg",
         link: "#",
       },
+      {
+        index: 20,
+        title: {
+          fa: "پت‌وی",
+          en: "Petway",
+        },
+        type: {
+          fa: "دستیار هوشمند و اپلیکیشن",
+          en: "AI assistant & app",
+        },
+        description: {
+          fa: "پت‌وی دستیار هوشمند نگهداری از حیوانات خانگی است. صاحب پت در یک گفت‌وگو سؤالش را می‌پرسد و دستیار، با دانش دامپزشکان و پرونده‌ای که از هر پت نگه می‌دارد، جواب می‌دهد، یادآور واکسن و ضدانگل می‌گذارد و حال روزانه‌ی پت را دنبال می‌کند. پت‌وی در petway.ir به فارسی و در petway.ai به چهار زبان دیگر در دسترس است و اپ iOS و اندروید هم دارد.",
+          en: "Petway is an AI assistant for looking after pets. Owners ask in a chat, and the assistant answers from veterinary knowledge and the record it keeps for each pet, sets vaccine and deworming reminders and follows the pet's day-to-day health. It runs in Persian at petway.ir and in four more languages at petway.ai, with iOS and Android apps.",
+        },
+        caseStudy: [
+          {
+            title: { fa: "گفت‌وگو به جای فرم", en: "A conversation instead of forms" },
+            body: {
+              fa: "ورود با نام، شماره‌ی موبایل و کد یک‌بارمصرف یا حساب گوگل است و رمز عبوری در کار نیست. بعد از آن، کاربر اطلاعات پتش را در همان گفت‌وگو می‌گوید و دستیار خودش آن را در پرونده ثبت می‌کند. هر کاربر چند پت می‌تواند داشته باشد و هر پت پرونده، حافظه و تاریخچه‌ی گفت‌وگوی جدا دارد.\n\nدستیار با Gemini کار می‌کند و پاسخ‌هایش را از دانش دامپزشکان ایرانی می‌گیرد که در یک پایگاه برداری جست‌وجو می‌شود. عکس هم می‌فهمد، پاسخ را کلمه‌به‌کلمه نشان می‌دهد و چیزهایی را که درباره‌ی هر پت می‌فهمد، مثل حساسیت غذایی، به خاطر می‌سپارد. کاربر می‌تواند این حافظه را ببیند و هر موردش را پاک کند.",
+              en: "Sign-in uses a name, mobile number and one-time code, or a Google account, with no password. From there users describe their pet in the chat and the assistant writes it into the pet's record itself. Each user can have several pets, and each pet has its own record, memory and chat history.\n\nThe assistant runs on Gemini and grounds its answers in Iranian veterinarians' knowledge, retrieved from a vector database. It understands photos, streams its replies word by word and remembers what it learns about each pet, such as a food allergy. Users can see that memory and delete any item in it.",
+            },
+          },
+          {
+            title: { fa: "هر روز کنار پت", en: "Every day with the pet" },
+            body: {
+              fa: "دستیار برای واکسن، ضدانگل و کارهای دیگر یادآور می‌سازد و سر موعد خبر می‌دهد. صاحب پت هر روز در چند ثانیه حال پت را ثبت می‌کند: حال کلی، غذا، آب، مدفوع و فعالیت. از همین ثبت‌ها امتیاز سلامت هر پت ساخته می‌شود و «مراقب علائم» اگر چند روز پشت سر هم چیز نگران‌کننده‌ای ببیند، هشدار می‌دهد. روزهای پیاپی، سکه، مأموریت‌های هفتگی، آزمونک روزانه و دعوت دوستان کاربر را به برگشتن تشویق می‌کنند.\n\nاشتراک سه پلن دارد و هر پلن سقف گفت‌وگو و استفاده از تصویر خودش را دارد. پرداخت داخل ایران روی petway.ir انجام می‌شود.",
+              en: "The assistant creates reminders for vaccines, deworming and other care and sends them when they are due. Owners log the pet's day in a few seconds: overall mood, food, water, stool and activity. Those logs build each pet's health score, and Symptom Watch raises an alert when several days in a row look worrying. Streaks, coins, weekly missions, a daily quiz and invites keep people coming back.\n\nThere are three subscription plans, each with its own limits on chats and image use. Payments inside Iran go through petway.ir.",
+            },
+          },
+          {
+            title: { fa: "سایت، اپ و معماری", en: "Site, app and architecture" },
+            body: {
+              fa: "سایت عمومی، جدا از خود دستیار، دانشنامه‌ی نژادهای سگ و گربه، راهنمای نگهداری و جدول واکسن دارد و برای جست‌وجو بهینه شده است. نسخه‌ی فارسی راست‌به‌چپ است و انگلیسی، فرانسوی، ترکی و اسپانیایی چپ‌به‌راست.\n\nبک‌اند با Laravel روی Octane کار می‌کند و تنها جایی است که کلید هوش مصنوعی و منطق سهمیه‌ها در آن است. سایت و اپ فقط از راه API با آن حرف می‌زنند. اپ را با Expo برای iOS، اندروید و وب ساختیم: اپ از روی شماره‌ی موبایل، بازار ایران یا بین‌الملل را انتخاب می‌کند و برای فروشگاه‌های جهانی و ایرانی مثل کافه‌بازار و مایکت جدا ساخته می‌شود. پنل مدیریت جدا هم کاربران، اشتراک‌ها و پرداخت‌ها، دانش دامپزشکی، دانشنامه‌ی نژادها و پرامپت‌ها را مدیریت می‌کند و مسیر هر پاسخ دستیار را برای بررسی نشان می‌دهد.",
+              en: "Apart from the assistant, the public site has a dog and cat breed encyclopedia, care guides and vaccine schedules, built for search. The Persian version is right-to-left; English, French, Turkish and Spanish are left-to-right.\n\nThe Laravel backend runs on Octane and is the only place that holds the AI keys and quota logic; the site and app talk to it only through the API. We built the app with Expo for iOS, Android and the web: it picks the Iranian or international market from the phone number and is built separately for the global stores and Iranian ones such as Cafe Bazaar and Myket. A separate admin panel manages users, subscriptions and payments, the veterinary knowledge base, the breed encyclopedia and prompts, and traces how the assistant arrived at each answer.",
+            },
+          },
+        ],
+        screenshots: [
+          {
+            src: "/images/projects/petway/mobile.jpg",
+            caption: {
+              fa: "روی گوشی: گفت‌وگو با دستیار، داشبورد و پرونده‌ی پت",
+              en: "On the phone: chatting with the assistant, the dashboard and a pet's record",
+            },
+          },
+          {
+            src: "/images/projects/petway/chat.jpg",
+            caption: {
+              fa: "دستیار درباره‌ی بی‌حالی بعد از واکسن جواب می‌دهد و یادآور پیگیری می‌گذارد",
+              en: "The assistant answers about tiredness after a vaccine and sets a follow-up reminder",
+            },
+          },
+          {
+            src: "/images/projects/petway/pet.jpg",
+            caption: {
+              fa: "پرونده‌ی پت با روند وزن، واکسن‌ها و سوابق پزشکی",
+              en: "A pet's record with weight trend, vaccines and medical history",
+            },
+          },
+          {
+            src: "/images/projects/petway/score.jpg",
+            caption: {
+              fa: "امتیاز سلامت پت و اینکه از چه چیزهایی ساخته شده",
+              en: "A pet's health score and what goes into it",
+            },
+          },
+          {
+            src: "/images/projects/petway/watch.jpg",
+            caption: {
+              fa: "مراقب علائم: ثبت‌های چند روز اخیر کنار هم",
+              en: "Symptom Watch: the last few days of logs side by side",
+            },
+          },
+          {
+            src: "/images/projects/petway/reminders.jpg",
+            caption: {
+              fa: "یادآورها با تقویم شمسی",
+              en: "Reminders on a Jalali calendar",
+            },
+          },
+          {
+            src: "/images/projects/petway/streak.jpg",
+            caption: {
+              fa: "روزهای پیاپی، سکه و فروشگاه جایزه‌ها",
+              en: "Streaks, coins and the rewards shop",
+            },
+          },
+          {
+            src: "/images/projects/petway/site-fa.jpg",
+            caption: {
+              fa: "صفحه‌ی اول petway.ir",
+              en: "The petway.ir home page",
+            },
+          },
+          {
+            src: "/images/projects/petway/breeds.jpg",
+            caption: {
+              fa: "دانشنامه‌ی نژادها در petway.ai",
+              en: "The breed directory on petway.ai",
+            },
+          },
+        ],
+        technologies: ["NextJS", "Laravel", "Gemini", "Qdrant", "Expo", "MySQL", "Redis"],
+        image: "/images/projects/petway-mockup.jpg",
+        link: "https://petway.ir/",
+      },
     ],
   },
   {
