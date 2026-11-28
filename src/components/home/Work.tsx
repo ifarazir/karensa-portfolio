@@ -132,7 +132,7 @@ export default function Work() {
                     .sort((a, b) => a.index - b.index)
                     .map((project) => (
                       <ProjectCard
-                        key={project.index}
+                        key={slugify(project.title.en)}
                         project={project}
                         yearKey={year.title}
                         locale={locale}

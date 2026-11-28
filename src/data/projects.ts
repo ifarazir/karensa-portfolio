@@ -136,7 +136,7 @@ export const projectsData: YearProject[] = [
     title: "1405",
     projects: [
       {
-        index: 5,
+        index: 1,
         title: {
           fa: "بول",
           en: "BOWL",
@@ -212,6 +212,333 @@ export const projectsData: YearProject[] = [
         technologies: ["NextJS", "PostgreSQL", "Prisma", "Tailwind", "Shadcn/ui", "GSAP", "SEO"],
         image: "/images/projects/bowl-mockup.jpg",
         link: "https://bowl.ir/",
+      },
+      {
+        index: 2,
+        title: {
+          fa: "لرن‌تیبل",
+          en: "LearnTable",
+        },
+        type: {
+          fa: "پلتفرم آموزش آنلاین",
+          en: "Online learning platform",
+        },
+        description: {
+          fa: "لرن‌تیبل پلتفرمی بین‌المللی برای یادگیری است که دوره‌هایش را خود کاربران از بهترین ویدیوهای رایگان وب می‌سازند. هر دوره‌ی منتشرشده در حالت خودآموز رایگان است و معلم‌ها می‌توانند روی همان دوره کلاس زنده‌ی یک‌به‌یک یا گروهی بگذارند و جلسه‌هایش را بفروشند.",
+          en: "LearnTable is an international learning platform whose courses are built by its users from the best free videos on the web. Every published course is free in self-study mode, and teachers can sell live one-on-one or group classes on any published course.",
+        },
+        caseStudy: [
+          {
+            title: { fa: "دوره‌هایی که مثل ویکی ساخته می‌شوند", en: "Courses built like a wiki" },
+            body: {
+              fa: "سازنده‌ی دوره چند جمله درباره‌ی موضوع و هدفش می‌نویسد. سامانه اول دوره‌های مشابه را نشانش می‌دهد تا اگر بخواهد به تیم آن‌ها بپیوندد، و بعد هوش مصنوعی سرفصل دوره را با هدف و مفهوم‌های هر درس پیش‌نویس می‌کند. با تأیید سرفصل، دوره در ویرایشگر باز می‌شود.\n\nچند نفر هم‌زمان در این ویرایشگر کار می‌کنند و حضور و نظرهای هم را می‌بینند. برای هر درس ویدیوی یوتیوب با زمان شروع و پایان، توضیح کوتاه و آزمون می‌گذارند. وقتی دو سوم اعضای تیم رأی بدهند، دوره برای بازبینی مدیر می‌رود و با تأیید او نسخه‌ای ثابت از آن منتشر می‌شود. ویرایش‌های بعدی نسخه‌ی تازه می‌سازند و نسخه‌ی قبلی سر جایش می‌ماند.",
+              en: "A course creator writes a few sentences about the subject and the goal. The platform first shows similar courses they could join instead, then AI drafts an outline with objectives and concepts for every lesson. Once the outline is approved, the course opens in the editor.\n\nSeveral people edit there at once and see each other's presence and comments. Each lesson gets a YouTube video trimmed to a start and end time, a short explanation and a quiz. When two thirds of the team vote to publish, an admin reviews the course and approval freezes a version. Later edits create a new version, and the previous one stays in place.",
+            },
+          },
+          {
+            title: { fa: "یادگیری و کلاس‌های زنده", en: "Learning and live classes" },
+            body: {
+              fa: "یادگیرنده در پخش‌کننده‌ی درس فقط همان بخش ویدیو را می‌بیند که سازنده‌ها انتخاب کرده‌اند و بعد از هر درس آزمون می‌دهد. اگر در مفهومی کمتر از نصف سؤال‌ها را درست جواب بدهد، یک درس جبرانی برایش باز می‌شود. پیشرفت، گواهی پایان دوره، روزهای پیاپی یادگیری و نظر دادن درباره‌ی دوره هم بخشی از همین تجربه است.\n\nمعلم‌ها بعد از تأیید مدیر، روی هر دوره‌ی منتشرشده کلاس یک‌به‌یک، گروهی یا بسته‌ای می‌گذارند و جلسه‌های ۳۰ یا ۶۰ دقیقه‌ای را با قیمت خودشان می‌فروشند. جلسه‌ها در Zoom یا Meet برگزار می‌شوند و دعوت‌نامه‌شان به تقویم یادگیرنده می‌رود. پرداخت و تسویه‌ی ماهانه‌ی معلم‌ها برای Stripe Connect ساخته شده است.",
+              en: "In the lesson player, learners watch only the part of the video the editors picked and take a quiz after each lesson. Scoring below half on a concept opens one remedial detour. Progress, certificates, learning streaks and course reviews are part of the same experience.\n\nOnce approved by an admin, teachers can run one-on-one, group or package classes on any published course and sell 30- or 60-minute sessions at their own price. Sessions run on Zoom or Meet, and invites go to the learner's calendar. Payments and monthly teacher payouts are built on Stripe Connect.",
+            },
+          },
+          {
+            title: { fa: "معماری", en: "Architecture" },
+            body: {
+              fa: "لرن‌تیبل از چهار برنامه‌ی جدا ساخته شده است: سایت و اپ یادگیرنده و معلم با Next.js، پنل مدیریت با Next.js، API با Laravel و سرور هم‌زمان‌سازی ویرایشگر با Hocuspocus و Yjs. هر دو برنامه‌ی Next.js از یک کیت رابط کاربری مشترک استفاده می‌کنند. جست‌وجوی دوره‌های مشابه روی PostgreSQL و pgvector کار می‌کند و سرویس هوش مصنوعی اگر کلید OpenAI نباشد، با تولیدکننده‌ی آفلاین ادامه می‌دهد. همه‌ی سرویس‌ها با Docker روی Dokploy مستقر شده‌اند.",
+              en: "LearnTable is four separate apps: the public site and learner/teacher app in Next.js, an admin panel in Next.js, a Laravel API, and a Hocuspocus + Yjs server that syncs the editor in real time. Both Next.js apps share one UI kit package. Similar-course search runs on PostgreSQL with pgvector, and the AI service falls back to an offline generator when no OpenAI key is set. Everything is deployed with Docker on Dokploy.",
+            },
+          },
+        ],
+        screenshots: [
+          {
+            src: "/images/projects/learntable/lesson.jpg",
+            caption: {
+              fa: "پخش‌کننده‌ی درس: فقط بخش لازم ویدیو پخش می‌شود و سرفصل دوره کنارش است",
+              en: "The lesson player: only the needed part of the video plays, with the course outline beside it",
+            },
+          },
+          {
+            src: "/images/projects/learntable/editor.jpg",
+            caption: {
+              fa: "ویرایشگر هم‌زمان: ساختار دوره، متن درس، نظرها و تیم",
+              en: "The real-time editor: course outline, lesson body, comments and team",
+            },
+          },
+          {
+            src: "/images/projects/learntable/ai-builder.jpg",
+            caption: {
+              fa: "ساخت دوره با هوش مصنوعی؛ پیش از پیش‌نویس، دوره‌های مشابه را نشان می‌دهد",
+              en: "The AI course builder shows similar courses before drafting",
+            },
+          },
+          {
+            src: "/images/projects/learntable/course.jpg",
+            caption: {
+              fa: "صفحه‌ی دوره با نسخه، سرفصل، کلاس‌های زنده و نظرها",
+              en: "A course page with its version, curriculum, live classes and reviews",
+            },
+          },
+          {
+            src: "/images/projects/learntable/courses.jpg",
+            caption: {
+              fa: "فهرست دوره‌ها با فیلتر موضوع و سطح",
+              en: "The course catalog, filtered by subject and level",
+            },
+          },
+        ],
+        technologies: ["NextJS", "Laravel", "PostgreSQL", "Tiptap", "Yjs", "Stripe", "OpenAI"],
+        image: "/images/projects/learntable-mockup.jpg",
+        link: "https://learntable.org/",
+      },
+      {
+        index: 3,
+        title: {
+          fa: "نرم‌افزار تولید هایک",
+          en: "Hayk Production ERP",
+        },
+        type: {
+          fa: "ERP انبار و تولید",
+          en: "Inventory & production ERP",
+        },
+        description: {
+          fa: "نرم‌افزار تولید هایک انبار و کارگاه برشته‌کاری این برند قهوه را مدیریت می‌کند: از رسیدن دانه‌ی سبز و رُست و بلند تا آسیاب، بسته‌بندی و فرستادن به شعبه‌ها. راندمان هر تولید، موجودی هر انبار و بهای تمام‌شده‌ی هر محصول در یک پنل فارسی و لمسی دیده می‌شود.",
+          en: "Hayk's production software runs the coffee brand's warehouses and roasting workshop: from green beans arriving, through roasting and blending, to grinding, packaging and sending stock to the branches. The yield of every run, the stock in every warehouse and the cost of every product sit in one Persian, touch-friendly panel.",
+        },
+        caseStudy: [
+          {
+            title: { fa: "از دانه‌ی سبز تا شعبه", en: "From green bean to branch" },
+            body: {
+              fa: "هایک قهوه را خودش برشته می‌کند. دانه‌ی سبز را می‌خرد، در کارگاه مرکزی رُست، بلند، آسیاب و بسته‌بندی می‌کند و به شعبه‌ها می‌فرستد. وزن در هر مرحله عوض می‌شود: دانه در رُست آب از دست می‌دهد و بخشی از کار به ضایعات می‌رسد. هایک می‌خواست بداند از هر کیلو دانه‌ی سبز چقدر محصول درمی‌آید، هر بسته چقدر تمام می‌شود و هر انبار و شعبه چه موجودی دارد.",
+              en: "Hayk roasts its own coffee. It buys green beans, roasts, blends, grinds and packs them in a central workshop, and ships the result to its branches. Weight changes at every step: beans lose water in the roaster and part of each run ends up as waste. Hayk wanted to know how much product a kilo of green beans really yields, what each bag costs and what stock every warehouse and branch holds.",
+            },
+          },
+          {
+            title: { fa: "چه ساختیم", en: "What we built" },
+            body: {
+              fa: "• سفارش تولید با چند ورودی و چند خروجی؛ راندمان و ضایعات هر اجرا ثبت می‌شود و ضایعات هم کالایی قابل‌ردیابی است\n• فرمول تولید (BOM) برای مرحله‌های پرتکرار، تا کارگر با یک لمس سفارش را با مقدارهای همیشگی شروع کند\n• انبارهای منطقی و انبار هر شعبه، رسید خرید از تأمین‌کننده، انتقال بین انبارها و شعبه‌ها، درخواست تأمین شعبه، انبارگردانی و اصلاح موجودی\n• کاردکس هر کالا و بهای تمام‌شده به روش میانگین موزون\n• گزارش موجودی، تولید، راندمان، مصرف مواد و بهای تمام‌شده\n• چاپ همه‌ی سندهای انبار در قطع A5 با سربرگ هایک",
+              en: "• Production orders with several inputs and outputs; every run records its yield and waste, and waste is a trackable item too\n• Bills of materials for recurring steps, so a worker can start an order with the usual quantities in one tap\n• Logical warehouses and a warehouse per branch, supplier receipts, transfers between warehouses and branches, branch replenishment requests, stocktakes and adjustments\n• A stock ledger per item, with cost kept at weighted average\n• Reports on stock, production, yield, material usage and unit cost\n• Every stock document prints on A5 with Hayk's letterhead",
+            },
+          },
+          {
+            title: { fa: "ساخته‌شده برای کارگاه", en: "Built for the workshop floor" },
+            body: {
+              fa: "پنل را برای کارگر کارگاه طراحی کردیم، نه فقط برای کسی که پشت میز است. دکمه‌ها برای لمس بزرگ‌اند، همه‌ی کارها روی گوشی و تبلت هم انجام می‌شود و هر صفحه فقط کاری را نشان می‌دهد که همان لحظه لازم است. ورود با شماره‌ی موبایل و رمز است و رمز فراموش‌شده با کد پیامکی بازیابی می‌شود. دسترسی‌ها ریز تعریف شده‌اند و به شعبه محدود می‌شوند، پس هر کاربر فقط انبار و سندهای شعبه‌های خودش را می‌بیند.\n\nساختار داده را طوری چیدیم که صندوق فروش شعبه‌ها و اتصال به نرم‌افزار حسابداری در فازهای بعد، بدون بازنویسی به آن اضافه شود.",
+              en: "We designed the panel for workshop staff, not only for whoever sits at a desk. Buttons are sized for touch, every task works on a phone or tablet, and each screen shows only what is needed at that moment. Sign-in uses a mobile number and password, with SMS codes for password resets. Permissions are fine-grained and scoped to branches, so each user sees only the warehouses and documents of their own branches.\n\nThe data model is laid out so that branch point-of-sale and the accounting integration planned for later phases can be added without a rewrite.",
+            },
+          },
+        ],
+        screenshots: [
+          {
+            src: "/images/projects/hayk-erp/mobile.jpg",
+            caption: {
+              fa: "روی گوشی: داشبورد، جزئیات سفارش تولید و موجودی انبار",
+              en: "On the phone: dashboard, a production order and warehouse stock",
+            },
+          },
+          {
+            src: "/images/projects/hayk-erp/dashboard.jpg",
+            caption: {
+              fa: "داشبورد با ارزش موجودی، کالاهای کم‌موجود و شروع سریع تولید از روی فرمول‌ها",
+              en: "The dashboard: stock value, low-stock items and quick-start production from saved recipes",
+            },
+          },
+          {
+            src: "/images/projects/hayk-erp/production-detail.jpg",
+            caption: {
+              fa: "سفارش تولید: مواد مصرفی، خروجی‌ها و ضایعات هر اجرا",
+              en: "A production order: inputs, outputs and waste for one run",
+            },
+          },
+          {
+            src: "/images/projects/hayk-erp/production.jpg",
+            caption: {
+              fa: "فهرست سفارش‌های تولید با راندمان و وضعیت هر کدام",
+              en: "Production orders with the yield and status of each",
+            },
+          },
+          {
+            src: "/images/projects/hayk-erp/inventory.jpg",
+            caption: {
+              fa: "موجودی هر کالا در هر انبار، با میانگین بها و ارزش",
+              en: "Stock per item and warehouse, with average cost and value",
+            },
+          },
+          {
+            src: "/images/projects/hayk-erp/reports.jpg",
+            caption: {
+              fa: "گزارش ارزش موجودی و سهم هر انبار از آن",
+              en: "Stock value and each warehouse's share of it",
+            },
+          },
+        ],
+        technologies: ["Laravel", "NextJS", "MySQL", "Shadcn/ui", "TanStack"],
+        image: "/images/projects/hayk-erp-mockup.jpg",
+        link: "#",
+      },
+      {
+        index: 4,
+        title: {
+          fa: "فروشگاه اینترنتی هایک",
+          en: "Hayk Coffee Online Store",
+        },
+        title_badge: "v2",
+        type: {
+          fa: "فروشگاه اینترنتی",
+          en: "E-commerce store",
+        },
+        description: {
+          fa: "نسخه‌ی دوم سایت هایک، فروشگاه اینترنتی این برند قهوه است و جای سایت قبلی روی ووکامرس را گرفته است. محصولات، سبد خرید و پرداخت، شعبه‌ها، نمایندگان استان‌ها، آکادمی و وبلاگ حالا روی یک بک‌اند اختصاصی کار می‌کنند و پنل مدیریتی جدا دارند.",
+          en: "The second version of Hayk's website is the coffee brand's online store, replacing the earlier WooCommerce site. Products, cart and checkout, branches, provincial representatives, the academy and the blog now run on a dedicated backend with a separate admin panel.",
+        },
+        caseStudy: [
+          {
+            title: { fa: "چرا نسخه‌ی دوم", en: "Why a second version" },
+            body: {
+              fa: "فروشگاه قبلی هایک روی وردپرس و ووکامرس بود و نسخه‌ی اول همین سایت را هم ما ساخته بودیم. در نسخه‌ی دوم، فروشگاه را از پایه با بک‌اند اختصاصی و پنل مدیریت جدا ساختیم و داده‌های فروشگاه قبلی را از ووکامرس به آن منتقل کردیم.",
+              en: "Hayk's previous store ran on WordPress and WooCommerce, and we had built that first version too. For version two we rebuilt the store from the ground up, with a dedicated backend and a separate admin panel, and migrated the old shop's data out of WooCommerce.",
+            },
+          },
+          {
+            title: { fa: "چه ساختیم", en: "What we built" },
+            body: {
+              fa: "• فهرست محصولات در چهار دسته: قهوه، تجهیزات دم‌آوری، تجهیزات مصرفی و محصولات پودری\n• صفحه‌ی محصول با انتخاب میزان آسیاب و وزن\n• ورود با کد یک‌بارمصرف، سبد خرید، کد تخفیف، ارسال و انتخاب نشانی روی نقشه\n• یادآوری سبد خریدی که نیمه‌کاره مانده\n• شعبه‌ها با دکمه‌ی «نزدیک‌ترین شعبه به من» و لینک سفارش از اسنپ‌فود\n• نمایندگان استان‌ها، آکادمی، وبلاگ و فرم درخواست همکاری\n• پنل مدیریت جدا با دسترسی‌های جزئی برای سفارش‌ها، محصولات و محتوای سایت",
+              en: "• A catalog in four categories: coffee, brewing equipment, consumables and powders\n• Product pages with grind and weight options\n• One-time-code sign-in, cart, discount codes, shipping and picking the address on a map\n• Reminders for abandoned carts\n• Branches with a \"nearest branch to me\" button and Snappfood order links\n• Provincial representatives, the academy, the blog and a partnership form\n• A separate admin panel with fine-grained permissions for orders, products and site content",
+            },
+          },
+          {
+            title: { fa: "زیر کاپوت", en: "Under the hood" },
+            body: {
+              fa: "بک‌اند با Laravel تنها منبع داده است. فروشگاه با Next.js ساخته شده و مرورگر هیچ‌وقت مستقیم با بک‌اند حرف نمی‌زند: همه‌ی درخواست‌ها از سرور خود فروشگاه رد می‌شوند و نشانی بک‌اند پنهان می‌ماند. داده‌های عمومی دو لایه کش دارند و وقتی تیم هایک چیزی را در پنل عوض می‌کند، بک‌اند به فروشگاه خبر می‌دهد تا همان صفحه‌ها را تازه کند. هر سه بخش با Docker روی Dokploy مستقر شده‌اند و GitLab CI آزمون، ساخت و استقرارشان را انجام می‌دهد.",
+              en: "A Laravel backend is the single source of truth. The storefront is built with Next.js, and the browser never talks to the backend directly: every request passes through the store's own server, which keeps the backend address private. Public data is cached in two layers, and when the Hayk team edits something in the panel, the backend tells the store to refresh exactly those pages. All three parts are deployed with Docker on Dokploy, with GitLab CI handling tests, builds and deploys.",
+            },
+          },
+        ],
+        screenshots: [
+          {
+            src: "/images/projects/hayk-v2/mobile.jpg",
+            caption: {
+              fa: "روی گوشی: صفحه‌ی اول، دسته‌ی قهوه و صفحه‌ی محصول",
+              en: "On the phone: the home page, the coffee category and a product page",
+            },
+          },
+          {
+            src: "/images/projects/hayk-v2/home.jpg",
+            caption: {
+              fa: "صفحه‌ی اول فروشگاه با دسته‌بندی محصولات",
+              en: "The store's home page with its product categories",
+            },
+          },
+          {
+            src: "/images/projects/hayk-v2/home-best.jpg",
+            caption: {
+              fa: "پرفروش‌ترین‌ها در صفحه‌ی اول",
+              en: "Best sellers on the home page",
+            },
+          },
+          {
+            src: "/images/projects/hayk-v2/category.jpg",
+            caption: {
+              fa: "دسته‌ی قهوه با فیلتر زیردسته‌ها",
+              en: "The coffee category with subcategory filters",
+            },
+          },
+          {
+            src: "/images/projects/hayk-v2/product.jpg",
+            caption: {
+              fa: "صفحه‌ی محصول با انتخاب میزان آسیاب و وزن",
+              en: "A product page with grind and weight options",
+            },
+          },
+        ],
+        technologies: ["Laravel", "NextJS", "Tailwind", "MySQL", "Neshan Maps"],
+        image: "/images/projects/hayk-v2-mockup.jpg",
+        link: "https://hayk.coffee/",
+      },
+      {
+        index: 5,
+        title: {
+          fa: "پنل کارکنان و مدیریت چاباتا",
+          en: "Ciabatta Team Panel",
+        },
+        type: {
+          fa: "پنل داخلی رستوران",
+          en: "Restaurant operations panel",
+        },
+        description: {
+          fa: "پنل کارکنان چاباتا کار روزانه‌ی شعبه‌های این مجموعه را یکجا می‌کند: لیست مورد نیاز آشپزخانه، تأمین اقلام، انبار و تولید، تحقیق و توسعه‌ی منو، و در کنارشان منابع انسانی با شیفت، مرخصی و ارزیابی کارکنان. هر کارمند با نام و رمز کوتاه خودش وارد می‌شود و فقط بخش‌های کار خودش را می‌بیند.",
+          en: "Ciabatta's team panel brings the daily work of its branches into one place: the kitchen's needs list, supply, warehouse and production, menu R&D, and alongside them HR with shifts, leave and staff evaluations. Each employee signs in with their name and a short PIN and sees only the parts of the panel their job needs.",
+        },
+        caseStudy: [
+          {
+            title: { fa: "یک پنل برای همه‌ی کارکنان", en: "One panel for the whole team" },
+            body: {
+              fa: "صفحه‌ی ورود فهرست کارکنان را نشان می‌دهد. هر کس نام خودش را انتخاب می‌کند و رمز کوتاهش را می‌زند. بعد از ورود، هر نقش کار خودش را می‌بیند: آشپزخانه لیست مورد نیاز را پر می‌کند، مسئول تأمین اقلام را تحویل می‌دهد، انباردار سندها را ثبت می‌کند، سوپروایزر شیفت‌ها را می‌چیند و مدیریت گزارش‌ها و تایم‌لاین فعالیت را می‌بیند. برای هر نقش هم راهنمای کاربری جدا نوشتیم.",
+              en: "The sign-in screen lists the staff. Everyone picks their own name and types a short PIN. After that, each role sees its own work: the kitchen fills in the needs list, supply hands items over, the warehouse keeper records documents, supervisors build the shift schedule and management follows the reports and the activity timeline. We also wrote a separate user guide for each role.",
+            },
+          },
+          {
+            title: { fa: "آشپزخانه، تأمین و انبار", en: "Kitchen, supply and warehouse" },
+            body: {
+              fa: "هر شعبه هر روز لیست مورد نیاز آشپزخانه را ثبت می‌کند. جمعه‌ها که دو وعده دارند، برای برانچ و وعده‌ی عادی جدا. صفحه‌ی تأمین درخواست شعبه‌ها را کنار هم می‌گذارد تا تأمین یک‌جا انجام شود.\n\nانبارها یک درخت تأمین‌اند: انبار مرکزی کالا را به انبار واسط می‌فرستد و شعبه‌ها از انبار واسط برمی‌دارند. انبار مرکزی موجودی دائمی دارد و هر خروجش سند می‌خورد. انبار واسط و آشپزخانه‌ها ادواری‌اند: انباردار هر صبح موجودی را می‌شمارد و مصرف از اختلاف موجودی سیستم و شمارش حساب می‌شود. رسید خرید، انتقال، درخواست کالا، انبارگردانی و کاردکس هم کنار سفارش تولید با فرمول و بهای تمام‌شده‌اش در همین بخش‌اند.\n\nبخش تحقیق و توسعه دستورهایی را که تیم آشپزخانه آزموده، با دسته، ویژگی‌ها و تاریخ آزمون نگه می‌دارد.",
+              en: "Every branch records the kitchen's needs list each day, with brunch and regular service listed separately on Fridays, the one day with two services. The supply page puts the branches' requests side by side so supply happens in one pass.\n\nWarehouses form a supply tree: the central warehouse sends stock to an intermediate warehouse, and branches draw from that. The central warehouse keeps perpetual stock, with a document for every issue. The intermediate warehouse and the kitchens are periodic: the keeper counts stock each morning and usage is worked out from the gap between system stock and the count. Supplier receipts, transfers, stock requests, stocktakes and the stock ledger sit in the same section as production orders with their recipes and unit cost.\n\nThe R&D section keeps the recipes the kitchen team has tested, with category, attributes and test date.",
+            },
+          },
+          {
+            title: { fa: "منابع انسانی", en: "People" },
+            body: {
+              fa: "پرونده‌ی پرسنلی هر کارمند، عنوان شغلی و محل کارش در پنل است. سوپروایزر برنامه‌ی هفتگی شیفت هر شعبه را می‌چیند، جمع ساعت هر نفر را می‌بیند و برنامه را منتشر یا چاپ می‌کند. بعد از انتشار، هر کارمند شیفت‌هایش را در «شیفت‌های من» می‌بیند. مرخصی‌ها هم در همین بخش ثبت می‌شوند.\n\nارزیابی کارکنان دوره‌ای است: مدیر منابع انسانی دوره و معیارهای ارزیابی را تعریف می‌کند، سوپروایزرها امتیاز می‌دهند و گزارش هر دوره در پنل می‌ماند.",
+              en: "Each employee's personnel file, job title and work locations live in the panel. Supervisors build each branch's weekly shift schedule, see everyone's total hours, and publish or print it. Once published, each employee finds their shifts under \"My shifts\". Leave is recorded in the same section.\n\nStaff evaluations run in periods: the HR manager sets up a period and its criteria, supervisors score their team, and each period's report stays in the panel.",
+            },
+          },
+        ],
+        screenshots: [
+          {
+            src: "/images/projects/ciabatta-panel/shifts.jpg",
+            caption: {
+              fa: "برنامه‌ی هفتگی شیفت هر شعبه، با جمع ساعت هر نفر",
+              en: "A branch's weekly shift schedule, with each person's total hours",
+            },
+          },
+          {
+            src: "/images/projects/ciabatta-panel/dashboard.jpg",
+            caption: {
+              fa: "داشبورد: کارهای مانده‌ی امروز و شیفت‌های امروز",
+              en: "The dashboard: today's open tasks and today's shifts",
+            },
+          },
+          {
+            src: "/images/projects/ciabatta-panel/kitchen-needs.jpg",
+            caption: {
+              fa: "لیست مورد نیاز آشپزخانه برای امروز",
+              en: "Today's kitchen needs list",
+            },
+          },
+          {
+            src: "/images/projects/ciabatta-panel/inventory.jpg",
+            caption: {
+              fa: "موجودی انبار با نقطه‌ی سفارش، بهای واحد و ارزش هر کالا",
+              en: "Warehouse stock with reorder point, unit cost and value per item",
+            },
+          },
+          {
+            src: "/images/projects/ciabatta-panel/rnd.jpg",
+            caption: {
+              fa: "تحقیق و توسعه: دستورهای آزموده‌شده با دسته و تاریخ آزمون",
+              en: "R&D: tested recipes with category and test date",
+            },
+          },
+          {
+            src: "/images/projects/ciabatta-panel/production.jpg",
+            caption: {
+              fa: "سفارش‌های تولید با وضعیت و بهای تمام‌شده",
+              en: "Production orders with status and unit cost",
+            },
+          },
+        ],
+        technologies: ["Laravel", "NextJS", "MySQL", "Shadcn/ui", "Tailwind"],
+        image: "/images/projects/ciabatta-panel-mockup.jpg",
+        link: "#",
       },
       {
         index: 10,
