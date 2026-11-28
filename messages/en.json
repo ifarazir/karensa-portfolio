@@ -70,7 +70,7 @@
     }
   },
   "products": {
-    "title": "Our own products",
+    "title": "Our products",
     "subtitle": "Software we build and run ourselves, which businesses use on a subscription.",
     "open": "Read about {name}",
     "madeFor": "Made for",
