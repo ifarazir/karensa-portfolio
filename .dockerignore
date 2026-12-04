@@ -1,0 +1,16 @@
+.git
+.github
+.next
+.vercel
+.claude
+.agents
+node_modules
+uploads
+reels
+.env*
+!.env.example
+*.tsbuildinfo
+npm-debug.log*
+.DS_Store
+Dockerfile
+.dockerignore
