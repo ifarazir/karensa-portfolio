@@ -1,0 +1,129 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { assignableUsers, requireProjectManage, requireUser } from "../access";
+import { db, schema } from "../db";
+import { PRIORITIES, TASK_STATUSES } from "../db/schema";
+import { addEvent } from "../events";
+import { dateOrNull, localeOf, oneOf, optStr, str, uuid, type FormState } from "../form";
+import { notifyAssigned, notifyTaskStatus } from "../notify";
+import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
+
+function refresh() {
+  revalidatePath("/[locale]/portal", "layout");
+}
+
+async function managed(form: FormData) {
+  const locale = localeOf(form);
+  const user = await requireUser(locale);
+  const [task] = await db.select().from(schema.task).where(eq(schema.task.id, uuid(form, "taskId")));
+  if (!task) throw new Error("task not found");
+  await requireProjectManage(user, task.projectId);
+  const [project] = await db.select().from(schema.project).where(eq(schema.project.id, task.projectId));
+  return { locale, user, task, project };
+}
+
+export async function createTask(_prev: FormState, form: FormData): Promise<FormState> {
+  const locale = localeOf(form);
+  const user = await requireUser(locale);
+  const projectId = uuid(form, "projectId");
+  await requireProjectManage(user, projectId);
+
+  const title = str(form, "title", 200);
+  if (!title) return { error: "missing_fields" };
+
+  const assigneeId = str(form, "assigneeId", 64) || null;
+  const allowed = assigneeId ? await assignableUsers(projectId) : [];
+  const safeAssignee = assigneeId && allowed.some((u) => u.id === assigneeId) ? assigneeId : null;
+
+  let id: string;
+  try {
+    const files = filesFrom(form, "files");
+    checkFiles(files);
+    const [task] = await db
+      .insert(schema.task)
+      .values({
+        projectId,
+        title,
+        description: optStr(form, "description", 20000),
+        priority: oneOf(str(form, "priority"), PRIORITIES, "normal"),
+        assigneeId: safeAssignee,
+        dueDate: dateOrNull(str(form, "dueDate", 10)),
+        createdById: user.id,
+      })
+      .returning();
+    id = task.id;
+    await saveFiles(files, { projectId, taskId: task.id, uploadedById: user.id });
+    await addEvent({ projectId, taskId: task.id, actorId: user.id, kind: "created" });
+    if (safeAssignee) {
+      const [project] = await db.select().from(schema.project).where(eq(schema.project.id, projectId));
+      await notifyAssigned({ kind: "task", id: task.id, title }, project, user, safeAssignee);
+    }
+  } catch (err) {
+    if (err instanceof UploadError) return { error: err.code };
+    console.error("[portal] createTask failed:", err);
+    return { error: "generic" };
+  }
+
+  refresh();
+  redirect(`/${locale}/portal/tasks/${id}`);
+}
+
+export async function updateTaskStatus(form: FormData) {
+  const { user, task, project } = await managed(form);
+  const status = oneOf(str(form, "status"), TASK_STATUSES, task.status);
+  const note = optStr(form, "note", 4000);
+  if (status === task.status && !note) return;
+
+  await db
+    .update(schema.task)
+    .set({
+      status,
+      updatedAt: new Date(),
+      completedAt: status === "done" ? (task.completedAt ?? new Date()) : null,
+    })
+    .where(eq(schema.task.id, task.id));
+  await addEvent({
+    projectId: task.projectId,
+    taskId: task.id,
+    actorId: user.id,
+    kind: "status",
+    body: note,
+    meta: { from: task.status, to: status },
+  });
+  await notifyTaskStatus(task, project, user, status, note);
+  refresh();
+}
+
+export async function assignTask(form: FormData) {
+  const { user, task, project } = await managed(form);
+  const assigneeId = str(form, "assigneeId", 64) || null;
+  if (assigneeId) {
+    const allowed = await assignableUsers(task.projectId);
+    if (!allowed.some((u) => u.id === assigneeId)) return;
+  }
+  if (assigneeId === task.assigneeId) return;
+  await db.update(schema.task).set({ assigneeId, updatedAt: new Date() }).where(eq(schema.task.id, task.id));
+  await addEvent({ projectId: task.projectId, taskId: task.id, actorId: user.id, kind: "assigned", meta: { assigneeId } });
+  if (assigneeId) await notifyAssigned({ kind: "task", id: task.id, title: task.title }, project, user, assigneeId);
+  refresh();
+}
+
+export async function updateTaskDetails(form: FormData) {
+  const { task } = await managed(form);
+  const title = str(form, "title", 200);
+  if (!title) return;
+  await db
+    .update(schema.task)
+    .set({
+      title,
+      description: optStr(form, "description", 20000),
+      priority: oneOf(str(form, "priority"), PRIORITIES, task.priority),
+      dueDate: dateOrNull(str(form, "dueDate", 10)),
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.task.id, task.id));
+  refresh();
+}

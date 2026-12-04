@@ -124,6 +124,35 @@
     @apply inline-flex items-center justify-center gap-2 rounded-full border border-foreground/25 bg-transparent px-5 py-2.5 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-foreground hover:text-background hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring;
   }
 
+  /* ---------- Client portal ---------- */
+  .p-card {
+    @apply rounded-xl border border-border bg-card text-card-foreground;
+  }
+
+  .p-label {
+    @apply mb-1.5 block text-sm font-medium text-foreground;
+  }
+
+  .p-input {
+    @apply block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-foreground/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60;
+  }
+
+  .p-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .p-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .p-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-destructive/40 bg-background px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive disabled:opacity-50;
+  }
+
+  .p-link {
+    @apply font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground;
+  }
+
   /* Monospaced technical label, à la engineering blueprint. */
   .eyebrow {
     @apply inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground;
@@ -155,6 +184,14 @@
   .bg-dots {
     background-image: radial-gradient(hsl(var(--border)) 1px, transparent 1px);
     background-size: 22px 22px;
+  }
+
+  /* Scrollable strip (tab bars) without a visible scrollbar. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   .mask-fade-y {

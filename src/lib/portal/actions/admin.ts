@@ -1,0 +1,188 @@
+"use server";
+
+import { randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { requireAdmin } from "../access";
+import { db, schema } from "../db";
+import { PROJECT_STATUSES, USER_ROLES } from "../db/schema";
+import { localeOf, oneOf, optStr, str, uuid, UUID_RE, type FormState } from "../form";
+import { notifyAddedToProject, notifyInvite } from "../notify";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const INVITE_DAYS = 7;
+
+function refresh() {
+  revalidatePath("/[locale]/portal", "layout");
+}
+
+/* ---------------------------- projects ---------------------------- */
+
+export async function createProject(form: FormData) {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const name = str(form, "name", 120);
+  if (!name) return;
+  const [p] = await db
+    .insert(schema.project)
+    .values({ name, description: optStr(form, "description", 1000) })
+    .returning();
+  refresh();
+  redirect(`/${locale}/portal/projects/${p.id}?tab=members`);
+}
+
+export async function updateProject(form: FormData) {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const id = uuid(form, "projectId");
+  const name = str(form, "name", 120);
+  if (!name) return;
+  await db
+    .update(schema.project)
+    .set({
+      name,
+      description: optStr(form, "description", 1000),
+      status: oneOf(str(form, "status"), PROJECT_STATUSES, "active"),
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.project.id, id));
+  refresh();
+}
+
+/* ----------------------------- members ---------------------------- */
+
+export async function addProjectMember(form: FormData) {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const projectId = uuid(form, "projectId");
+  const userId = str(form, "userId", 64);
+  if (!userId) return;
+  const added = await db
+    .insert(schema.projectMember)
+    .values({ projectId, userId })
+    .onConflictDoNothing()
+    .returning();
+  if (added.length) {
+    const [u] = await db.select().from(schema.user).where(eq(schema.user.id, userId));
+    const [p] = await db.select().from(schema.project).where(eq(schema.project.id, projectId));
+    if (u && p) await notifyAddedToProject(u, p);
+  }
+  refresh();
+}
+
+export async function removeProjectMember(form: FormData) {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const projectId = uuid(form, "projectId");
+  const userId = str(form, "userId", 64);
+  await db
+    .delete(schema.projectMember)
+    .where(and(eq(schema.projectMember.projectId, projectId), eq(schema.projectMember.userId, userId)));
+  refresh();
+}
+
+/* ---------------------------- invitations ---------------------------- */
+
+/**
+ * Invite a new user. If the email already has an account and projects were
+ * chosen, the user is added to those projects instead.
+ */
+export async function inviteUser(_prev: FormState, form: FormData): Promise<FormState> {
+  const locale = localeOf(form);
+  const admin = await requireAdmin(locale);
+
+  const email = str(form, "email", 200).toLowerCase();
+  if (!EMAIL_RE.test(email)) return { error: "invalid_email" };
+  const role = oneOf(str(form, "role"), USER_ROLES, "client");
+  const inviteLocale = oneOf(str(form, "inviteLocale"), ["fa", "en"] as const, locale);
+  const projectIds = form
+    .getAll("projectIds")
+    .filter((v): v is string => typeof v === "string" && UUID_RE.test(v));
+
+  const [existing] = await db.select().from(schema.user).where(eq(schema.user.email, email));
+  if (existing) {
+    if (projectIds.length === 0) return { error: "exists" };
+    const added = await db
+      .insert(schema.projectMember)
+      .values(projectIds.map((projectId) => ({ projectId, userId: existing.id })))
+      .onConflictDoNothing()
+      .returning();
+    if (added.length) {
+      const projects = await db
+        .select()
+        .from(schema.project)
+        .where(inArray(schema.project.id, added.map((a) => a.projectId)));
+      for (const p of projects) await notifyAddedToProject(existing, p);
+    }
+    refresh();
+    return { ok: "added" };
+  }
+
+  // Replace any earlier open invite for the same address.
+  await db
+    .update(schema.invitation)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(schema.invitation.email, email), isNull(schema.invitation.acceptedAt)));
+
+  const token = randomBytes(32).toString("base64url");
+  await db.insert(schema.invitation).values({
+    email,
+    name: optStr(form, "name", 120),
+    role,
+    projectIds,
+    token,
+    locale: inviteLocale,
+    invitedById: admin.id,
+    expiresAt: new Date(Date.now() + INVITE_DAYS * 24 * 3600 * 1000),
+  });
+  await notifyInvite({ email, locale: inviteLocale, token, inviterName: admin.name });
+  refresh();
+  return { ok: "sent" };
+}
+
+export async function resendInvite(form: FormData) {
+  const locale = localeOf(form);
+  const admin = await requireAdmin(locale);
+  const id = uuid(form, "inviteId");
+  const token = randomBytes(32).toString("base64url");
+  const [inv] = await db
+    .update(schema.invitation)
+    .set({ token, expiresAt: new Date(Date.now() + INVITE_DAYS * 24 * 3600 * 1000), revokedAt: null })
+    .where(and(eq(schema.invitation.id, id), isNull(schema.invitation.acceptedAt)))
+    .returning();
+  if (inv) await notifyInvite({ email: inv.email, locale: inv.locale, token, inviterName: admin.name });
+  refresh();
+}
+
+export async function revokeInvite(form: FormData) {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const id = uuid(form, "inviteId");
+  await db.update(schema.invitation).set({ revokedAt: new Date() }).where(eq(schema.invitation.id, id));
+  refresh();
+}
+
+/* ------------------------------- users ------------------------------- */
+
+export async function setUserRole(form: FormData) {
+  const locale = localeOf(form);
+  const admin = await requireAdmin(locale);
+  const userId = str(form, "userId", 64);
+  if (userId === admin.id) return;
+  const role = oneOf(str(form, "role"), USER_ROLES, "client");
+  await db.update(schema.user).set({ role, updatedAt: new Date() }).where(eq(schema.user.id, userId));
+  refresh();
+}
+
+export async function setUserActive(form: FormData) {
+  const locale = localeOf(form);
+  const admin = await requireAdmin(locale);
+  const userId = str(form, "userId", 64);
+  if (userId === admin.id) return;
+  const active = str(form, "active") === "true";
+  await db.update(schema.user).set({ active, updatedAt: new Date() }).where(eq(schema.user.id, userId));
+  // Sign a deactivated user out everywhere.
+  if (!active) await db.delete(schema.session).where(eq(schema.session.userId, userId));
+  refresh();
+}

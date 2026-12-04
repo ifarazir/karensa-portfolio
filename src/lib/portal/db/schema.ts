@@ -1,0 +1,375 @@
+import {
+  pgTable,
+  text,
+  timestamp,
+  boolean,
+  integer,
+  jsonb,
+  uuid,
+  serial,
+  primaryKey,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+/* ------------------------------------------------------------------ */
+/* Better Auth tables. Field names follow Better Auth's core schema.   */
+/* ------------------------------------------------------------------ */
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  // admin: Karensa admin, staff: Karensa employee, client: customer representative
+  role: text("role").$type<UserRole>().notNull().default("client"),
+  active: boolean("active").notNull().default(true),
+  locale: text("locale").$type<"fa" | "en">().notNull().default("fa"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("session_user_idx").on(t.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("account_user_idx").on(t.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("verification_identifier_idx").on(t.identifier)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Portal tables                                                       */
+/* ------------------------------------------------------------------ */
+
+export const USER_ROLES = ["admin", "staff", "client"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const PROJECT_STATUSES = ["active", "paused", "archived"] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const REQUEST_TYPES = ["feature", "bug", "change", "question"] as const;
+export type RequestType = (typeof REQUEST_TYPES)[number];
+
+export const REQUEST_STATUSES = [
+  "submitted",
+  "in_review",
+  "needs_info",
+  "converted",
+  "rejected",
+  "withdrawn",
+] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+export const TASK_STATUSES = [
+  "todo",
+  "in_progress",
+  "ready_for_test",
+  "done",
+  "on_hold",
+] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const PRIORITIES = ["low", "normal", "high", "urgent"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+export const QUESTION_KINDS = [
+  "short",
+  "long",
+  "single",
+  "multi",
+  "yesno",
+  "file",
+] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+
+export type Question = {
+  id: string;
+  kind: QuestionKind;
+  label: string;
+  help?: string;
+  options?: string[];
+  required: boolean;
+};
+
+/** Answer per question id: text, chosen option(s), "yes"/"no", or attachment ids. */
+export type Answers = Record<string, string | string[]>;
+
+export const project = pgTable("project", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  description: text("description"),
+  status: text("status").$type<ProjectStatus>().notNull().default("active"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/**
+ * Who can see a project. A client member is a customer representative; a
+ * staff member is a Karensa employee acting as Karensa's representative and
+ * manages the project's requests and tasks. Admins see every project without
+ * a membership row.
+ */
+export const projectMember = pgTable(
+  "project_member",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.userId] }),
+    index("project_member_user_idx").on(t.userId),
+  ],
+);
+
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    name: text("name"),
+    role: text("role").$type<UserRole>().notNull().default("client"),
+    projectIds: jsonb("project_ids").$type<string[]>().notNull().default([]),
+    token: text("token").notNull().unique(),
+    locale: text("locale").$type<"fa" | "en">().notNull().default("fa"),
+    invitedById: text("invited_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    expiresAt: timestamp("expires_at").notNull(),
+    acceptedAt: timestamp("accepted_at"),
+    revokedAt: timestamp("revoked_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("invitation_email_idx").on(t.email)],
+);
+
+export const request = pgTable(
+  "request",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: serial("number").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    type: text("type").$type<RequestType>().notNull(),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    priority: text("priority").$type<Priority>().notNull().default("normal"),
+    status: text("status").$type<RequestStatus>().notNull().default("submitted"),
+    createdById: text("created_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    assigneeId: text("assignee_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("request_number_idx").on(t.number),
+    index("request_project_idx").on(t.projectId),
+    index("request_assignee_idx").on(t.assigneeId),
+  ],
+);
+
+/**
+ * One back-and-forth round on a request: the team sends a set of questions,
+ * the client answers them. A request can have any number of rounds.
+ */
+export const requestRound = pgTable(
+  "request_round",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => request.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    message: text("message"),
+    questions: jsonb("questions").$type<Question[]>().notNull(),
+    answers: jsonb("answers").$type<Answers>(),
+    sentById: text("sent_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    sentAt: timestamp("sent_at").notNull().defaultNow(),
+    answeredById: text("answered_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    answeredAt: timestamp("answered_at"),
+  },
+  (t) => [index("request_round_request_idx").on(t.requestId)],
+);
+
+export const task = pgTable(
+  "task",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    number: serial("number").notNull(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    requestId: uuid("request_id").references(() => request.id, {
+      onDelete: "set null",
+    }),
+    title: text("title").notNull(),
+    description: text("description"),
+    status: text("status").$type<TaskStatus>().notNull().default("todo"),
+    priority: text("priority").$type<Priority>().notNull().default("normal"),
+    assigneeId: text("assignee_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    dueDate: timestamp("due_date"),
+    createdById: text("created_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    completedAt: timestamp("completed_at"),
+  },
+  (t) => [
+    uniqueIndex("task_number_idx").on(t.number),
+    index("task_project_idx").on(t.projectId),
+    index("task_assignee_idx").on(t.assigneeId),
+    index("task_request_idx").on(t.requestId),
+  ],
+);
+
+export const EVENT_KINDS = [
+  "created",
+  "comment",
+  "status",
+  "assigned",
+  "round_sent",
+  "round_answered",
+  "converted",
+] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export type EventMeta = {
+  from?: string;
+  to?: string;
+  assigneeId?: string | null;
+  roundId?: string;
+  taskId?: string;
+  taskNumber?: number;
+};
+
+/** Timeline of a request or a task: comments plus system events. */
+export const event = pgTable(
+  "event",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    requestId: uuid("request_id").references(() => request.id, {
+      onDelete: "cascade",
+    }),
+    taskId: uuid("task_id").references(() => task.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    kind: text("kind").$type<EventKind>().notNull(),
+    body: text("body"),
+    meta: jsonb("meta").$type<EventMeta>(),
+    // Internal events are visible to admins and staff only.
+    internal: boolean("internal").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("event_request_idx").on(t.requestId),
+    index("event_task_idx").on(t.taskId),
+  ],
+);
+
+/** Files stored on the server disk under UPLOAD_DIR. */
+export const attachment = pgTable(
+  "attachment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    requestId: uuid("request_id").references(() => request.id, {
+      onDelete: "cascade",
+    }),
+    taskId: uuid("task_id").references(() => task.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id").references(() => event.id, {
+      onDelete: "cascade",
+    }),
+    roundId: uuid("round_id").references(() => requestRound.id, {
+      onDelete: "cascade",
+    }),
+    uploadedById: text("uploaded_by_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    size: integer("size").notNull(),
+    storageKey: text("storage_key").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("attachment_request_idx").on(t.requestId),
+    index("attachment_task_idx").on(t.taskId),
+    index("attachment_event_idx").on(t.eventId),
+    index("attachment_round_idx").on(t.roundId),
+  ],
+);
+
+export type User = typeof user.$inferSelect;
+export type Project = typeof project.$inferSelect;
+export type Request = typeof request.$inferSelect;
+export type RequestRound = typeof requestRound.$inferSelect;
+export type Task = typeof task.$inferSelect;
+export type Event = typeof event.$inferSelect;
+export type Attachment = typeof attachment.$inferSelect;
+export type Invitation = typeof invitation.$inferSelect;
