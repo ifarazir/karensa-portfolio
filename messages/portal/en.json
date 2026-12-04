@@ -180,7 +180,10 @@
     "settingsLead": "Name, description and status of the project.",
     "settingsSaved": "Project saved.",
     "createLead": "You can add clients and team members once it's created.",
-    "inviteLead": "They get an email with a link that works for one week."
+    "inviteLead": "They get an email with a link that works for one week.",
+    "viewList": "List",
+    "viewBoard": "Board",
+    "view": "View"
   },
   "request": {
     "newTitle": "New request",
@@ -361,5 +364,16 @@
     "assignedBody": "{name} made you the owner of “{title}” in “{project}”.",
     "commentSubject": "New message on “{title}”",
     "commentBody": "{name} left a message on “{title}” in “{project}”."
+  },
+  "board": {
+    "empty": "No tasks",
+    "moved": "Moved to “{status}”.",
+    "moveFailed": "Couldn't move the task. Try again.",
+    "readOnly": "Only the Karensa team can move tasks.",
+    "instructions": "To pick up a task, press Space or Enter. Use the arrow keys to move it to another column, then press Space or Enter again to drop it, or Escape to cancel.",
+    "picked": "Picked up task {task}.",
+    "over": "Task {task} is over the “{status}” column.",
+    "dropped": "Task {task} was dropped in “{status}”.",
+    "cancelled": "Moving task {task} was cancelled."
   }
 }

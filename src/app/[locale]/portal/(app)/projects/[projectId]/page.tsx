@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { MailPlus, Plus, UserMinus, UserPlus, Users } from "lucide-react";
+import { Columns3, List, MailPlus, Plus, UserMinus, UserPlus, Users } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
 import { RequestRows, TaskRows } from "@/components/portal/Rows";
+import TaskBoard, { type BoardTask } from "@/components/portal/TaskBoard";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
 import { Badge, Empty, Field, initials, PageHeader } from "@/components/portal/ui";
@@ -17,8 +18,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { asLocale, isTeam, requireProjectView, requireUser, type Locale } from "@/lib/portal/access";
 import { addProjectMember, inviteUser, removeProjectMember, updateProject } from "@/lib/portal/actions/admin";
+import { updateTaskStatus } from "@/lib/portal/actions/tasks";
 import { db, schema } from "@/lib/portal/db";
-import { PROJECT_STATUSES, TASK_STATUSES } from "@/lib/portal/db/schema";
+import { PRIORITIES, PROJECT_STATUSES, TASK_STATUSES } from "@/lib/portal/db/schema";
+import { fmtDate, fmtNum } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
 import { listRequests, listTasks, projectMembers } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
@@ -31,7 +34,7 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ locale: string; projectId: string }>;
-  searchParams: Promise<{ tab?: string; filter?: string }>;
+  searchParams: Promise<{ tab?: string; filter?: string; view?: string }>;
 }) {
   const { locale: l, projectId } = await params;
   const locale = asLocale(l);
@@ -47,6 +50,7 @@ export default async function ProjectPage({
   const tabs = TABS.filter((x) => x !== "settings" || admin);
   const tab: Tab = (tabs as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "requests";
   const filter = sp.filter === "closed" || sp.filter === "all" ? sp.filter : "open";
+  const view = sp.view === "board" ? "board" : "list";
   const team = isTeam(user);
   const base = `/${locale}/portal/projects/${projectId}`;
 
@@ -104,7 +108,9 @@ export default async function ProjectPage({
       </nav>
 
       {tab === "requests" && <RequestsTab projectId={projectId} locale={locale} team={team} filter={filter} base={base} />}
-      {tab === "tasks" && <TasksTab projectId={projectId} locale={locale} filter={filter} base={base} />}
+      {tab === "tasks" && (
+        <TasksTab projectId={projectId} locale={locale} filter={filter} view={view} base={base} canMove={access.canManage} />
+      )}
       {tab === "members" && <MembersTab projectId={projectId} locale={locale} admin={admin} />}
       {tab === "settings" && admin && (
         <Card className="max-w-2xl">
@@ -193,8 +199,90 @@ async function RequestsTab({
   );
 }
 
-async function TasksTab({ projectId, locale, filter, base }: { projectId: string; locale: Locale; filter: string; base: string }) {
+async function ViewToggle({ base, filter, view, locale }: { base: string; filter: string; view: string; locale: Locale }) {
+  const t = await getTranslations({ locale, namespace: "portal.project" });
+  const items = [
+    ["list", t("viewList"), List, `${base}?tab=tasks&filter=${filter}`],
+    ["board", t("viewBoard"), Columns3, `${base}?tab=tasks&view=board`],
+  ] as const;
+  return (
+    <div className="inline-flex rounded-md border bg-background p-0.5 shadow-sm" role="group" aria-label={t("view")}>
+      {items.map(([key, label, Icon, href]) => (
+        <Link
+          key={key}
+          href={href}
+          aria-current={view === key ? "true" : undefined}
+          className={cn(
+            "inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors [&_svg]:size-3.5",
+            view === key ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Icon aria-hidden />
+          {label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+async function TasksTab({
+  projectId,
+  locale,
+  filter,
+  view,
+  base,
+  canMove,
+}: {
+  projectId: string;
+  locale: Locale;
+  filter: string;
+  view: "list" | "board";
+  base: string;
+  canMove: boolean;
+}) {
   const t = await getTranslations({ locale, namespace: "portal" });
+
+  if (view === "board") {
+    // The board always shows every status, so it ignores the open/closed filter.
+    const rows = await listTasks(eq(schema.task.projectId, projectId));
+    const tasks: BoardTask[] = rows.map((r) => ({
+      id: r.id,
+      ref: `T-${fmtNum(r.number, locale)}`,
+      title: r.title,
+      status: r.status,
+      priority: r.priority,
+      assignee: r.assigneeName ?? t("common.unassigned"),
+      due: r.dueDate ? fmtDate(r.dueDate, locale) : null,
+    }));
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{canMove ? null : t("board.readOnly")}</p>
+          <ViewToggle base={base} filter={filter} view={view} locale={locale} />
+        </div>
+        <TaskBoard
+          tasks={tasks}
+          statuses={[...TASK_STATUSES]}
+          locale={locale}
+          canMove={canMove}
+          updateTaskStatus={updateTaskStatus}
+          labels={{
+            statuses: Object.fromEntries(TASK_STATUSES.map((s) => [s, t(`taskStatus.${s}`)])),
+            priorities: Object.fromEntries(PRIORITIES.map((p) => [p, t(`priority.${p}`)])),
+            empty: t("board.empty"),
+            moved: t.raw("board.moved"),
+            moveFailed: t("board.moveFailed"),
+            instructions: t("board.instructions"),
+            picked: t.raw("board.picked"),
+            over: t.raw("board.over"),
+            dropped: t.raw("board.dropped"),
+            cancelled: t.raw("board.cancelled"),
+          }}
+        />
+      </div>
+    );
+  }
+
   let where: SQL | undefined = eq(schema.task.projectId, projectId);
   if (filter === "open") where = and(where, notInArray(schema.task.status, ["done"]));
   if (filter === "closed") where = and(where, eq(schema.task.status, "done"));
@@ -204,7 +292,10 @@ async function TasksTab({ projectId, locale, filter, base }: { projectId: string
   rows.sort((a, b) => (order.get(a.status) ?? 0) - (order.get(b.status) ?? 0));
   return (
     <div className="flex flex-col gap-4">
-      <FilterBar base={base} tab="tasks" filter={filter} locale={locale} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterBar base={base} tab="tasks" filter={filter} locale={locale} />
+        <ViewToggle base={base} filter={filter} view={view} locale={locale} />
+      </div>
       <TaskRows rows={rows} locale={locale} emptyText={t("project.noTasks")} />
     </div>
   );
