@@ -1,12 +1,11 @@
-import { Suspense } from "react";
-import Link from "next/link";
+import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
-import { Logomark } from "@/components/Logo";
-import ThemeToggle from "@/components/ThemeToggle";
-import LocaleSwitch from "@/components/portal/LocaleSwitch";
-import NavLinks from "@/components/portal/NavLinks";
-import SignOutButton from "@/components/portal/SignOutButton";
+import AppSidebar from "@/components/portal/shell/AppSidebar";
+import Providers from "@/components/portal/shell/Providers";
+import { initials } from "@/components/portal/ui";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { asLocale, requireUser } from "@/lib/portal/access";
+import { projectsFor } from "@/lib/portal/queries";
 
 export default async function AppLayout({
   children,
@@ -17,38 +16,39 @@ export default async function AppLayout({
 }) {
   const locale = asLocale((await params).locale);
   const user = await requireUser(locale);
-  const t = await getTranslations({ locale, namespace: "portal" });
-
-  const links = [{ href: `/${locale}/portal`, label: t("nav.dashboard"), exact: true }];
-  if (user.role === "admin") {
-    links.push(
-      { href: `/${locale}/portal/admin/projects`, label: t("nav.projects"), exact: false },
-      { href: `/${locale}/portal/admin/users`, label: t("nav.users"), exact: false },
-    );
-  }
+  const [t, projects, jar] = await Promise.all([
+    getTranslations({ locale, namespace: "portal" }),
+    projectsFor(user),
+    cookies(),
+  ]);
+  const defaultOpen = jar.get("sidebar_state")?.value !== "false";
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="container-x flex h-14 items-center gap-4">
-          <Link href={`/${locale}/portal`} className="flex shrink-0 items-center gap-2 font-semibold">
-            <Logomark invert filled className="h-6 dark:[&_rect]:fill-white dark:[&_use]:stroke-white [&_rect]:fill-slate-950 [&_use]:stroke-slate-950" />
-            <span className="hidden text-sm font-bold sm:inline">{t("title")}</span>
-          </Link>
-          <NavLinks links={links} />
-          <div className="ms-auto flex items-center gap-1">
-            <span className="hidden max-w-[12rem] truncate px-2 text-sm text-muted-foreground md:inline">
-              {user.name} · {t(`role.${user.role}`)}
-            </span>
-            <Suspense fallback={null}>
-            <LocaleSwitch locale={locale} />
-          </Suspense>
-            <ThemeToggle />
-            <SignOutButton locale={locale} label={t("nav.signOut")} />
-          </div>
-        </div>
-      </header>
-      <main className="container-x flex-1 py-8 sm:py-10">{children}</main>
-    </div>
+    <Providers dir={locale === "fa" ? "rtl" : "ltr"}>
+      <SidebarProvider defaultOpen={defaultOpen}>
+        <AppSidebar
+          locale={locale}
+          isAdmin={user.role === "admin"}
+          user={{ name: user.name, email: user.email, initials: initials(user.name) }}
+          projects={projects.filter((p) => p.status !== "archived").map((p) => ({ id: p.id, name: p.name }))}
+          labels={{
+            title: t("title"),
+            dashboard: t("nav.dashboard"),
+            projects: t("nav.projects"),
+            admin: t("nav.admin"),
+            allProjects: t("nav.allProjects"),
+            users: t("nav.users"),
+            account: t("nav.account"),
+            lightMode: t("nav.lightMode"),
+            darkMode: t("nav.darkMode"),
+            language: t("nav.language"),
+            website: t("nav.backToSite"),
+            signOut: t("nav.signOut"),
+            role: t(`role.${user.role}`),
+          }}
+        />
+        <SidebarInset className="min-w-0">{children}</SidebarInset>
+      </SidebarProvider>
+    </Providers>
   );
 }

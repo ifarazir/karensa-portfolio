@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Loader2 } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/portal/auth-client";
 
 function mapError(code?: string | null): string {
@@ -20,10 +25,19 @@ function mapError(code?: string | null): string {
 
 function Busy({ busy, children }: { busy: boolean; children: React.ReactNode }) {
   return (
-    <button type="submit" className="p-btn w-full" disabled={busy} aria-busy={busy}>
-      {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+    <Button type="submit" className="w-full" disabled={busy} aria-busy={busy}>
+      {busy && <Loader2 className="animate-spin" aria-hidden />}
       {children}
-    </button>
+    </Button>
+  );
+}
+
+function ErrorAlert({ children }: { children: React.ReactNode }) {
+  return (
+    <Alert variant="destructive" role="alert">
+      <AlertCircle className="size-4" aria-hidden />
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
   );
 }
 
@@ -35,7 +49,7 @@ export function LoginForm({ locale, initialError }: { locale: string; initialErr
 
   return (
     <form
-      className="space-y-4"
+      className="grid gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -54,20 +68,23 @@ export function LoginForm({ locale, initialError }: { locale: string; initialErr
         router.refresh();
       }}
     >
-      <div>
-        <label htmlFor="email" className="p-label">{t("email")}</label>
-        <input id="email" name="email" type="email" required autoComplete="email" dir="ltr" className="p-input" />
+      <div className="grid gap-2">
+        <Label htmlFor="email">{t("email")}</Label>
+        <Input id="email" name="email" type="email" required autoComplete="email" dir="ltr" />
       </div>
-      <div>
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <label htmlFor="password" className="p-label mb-0">{t("password")}</label>
-          <Link href={`/${locale}/portal/forgot-password`} className="text-xs text-muted-foreground hover:text-foreground">
+      <div className="grid gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="password">{t("password")}</Label>
+          <Link
+            href={`/${locale}/portal/forgot-password`}
+            className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
             {t("forgot")}
           </Link>
         </div>
-        <input id="password" name="password" type="password" required autoComplete="current-password" dir="ltr" className="p-input" />
+        <Input id="password" name="password" type="password" required autoComplete="current-password" dir="ltr" />
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{t(`errors.${error}`)}</p>}
+      {error && <ErrorAlert>{t(`errors.${error}`)}</ErrorAlert>}
       <Busy busy={busy}>{t("signIn")}</Busy>
     </form>
   );
@@ -78,11 +95,11 @@ export function ForgotForm({ locale }: { locale: string }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
-  if (sent) return <p role="status" className="text-sm leading-7">{t("linkSent")}</p>;
+  if (sent) return <p role="status" className="text-center text-sm leading-7">{t("linkSent")}</p>;
 
   return (
     <form
-      className="space-y-4"
+      className="grid gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -96,9 +113,9 @@ export function ForgotForm({ locale }: { locale: string }) {
         setBusy(false);
       }}
     >
-      <div>
-        <label htmlFor="email" className="p-label">{t("email")}</label>
-        <input id="email" name="email" type="email" required autoComplete="email" dir="ltr" className="p-input" />
+      <div className="grid gap-2">
+        <Label htmlFor="email">{t("email")}</Label>
+        <Input id="email" name="email" type="email" required autoComplete="email" dir="ltr" />
       </div>
       <Busy busy={busy}>{t("sendLink")}</Busy>
     </form>
@@ -113,16 +130,18 @@ export function ResetForm({ locale, token }: { locale: string; token: string }) 
 
   if (done) {
     return (
-      <div className="space-y-4">
-        <p role="status" className="text-sm leading-7">{t("resetDone")}</p>
-        <Link href={`/${locale}/portal/login`} className="p-btn w-full">{t("signIn")}</Link>
+      <div className="grid gap-4">
+        <p role="status" className="text-center text-sm leading-7">{t("resetDone")}</p>
+        <Button asChild className="w-full">
+          <Link href={`/${locale}/portal/login`}>{t("signIn")}</Link>
+        </Button>
       </div>
     );
   }
 
   return (
     <form
-      className="space-y-4"
+      className="grid gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -139,12 +158,12 @@ export function ResetForm({ locale, token }: { locale: string; token: string }) 
         else setDone(true);
       }}
     >
-      <div>
-        <label htmlFor="password" className="p-label">{t("newPassword")}</label>
-        <input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" dir="ltr" className="p-input" />
-        <p className="mt-1.5 text-xs text-muted-foreground">{t("passwordHint")}</p>
+      <div className="grid gap-2">
+        <Label htmlFor="password">{t("newPassword")}</Label>
+        <Input id="password" name="password" type="password" required minLength={8} autoComplete="new-password" dir="ltr" />
+        <p className="text-xs text-muted-foreground">{t("passwordHint")}</p>
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <ErrorAlert>{error}</ErrorAlert>}
       <Busy busy={busy}>{t("resetSubmit")}</Busy>
     </form>
   );

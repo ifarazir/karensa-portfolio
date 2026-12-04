@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/portal/auth-client";
 
 export default function GoogleButton({ locale, label }: { locale: string; label: string }) {
   const [busy, setBusy] = useState(false);
   return (
-    <button
+    <Button
       type="button"
-      className="p-btn-outline w-full"
+      variant="outline"
+      className="w-full"
       disabled={busy}
       onClick={async () => {
         setBusy(true);
@@ -22,7 +24,7 @@ export default function GoogleButton({ locale, label }: { locale: string; label:
       }}
     >
       {busy ? (
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        <Loader2 className="animate-spin" aria-hidden />
       ) : (
         <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
@@ -32,6 +34,6 @@ export default function GoogleButton({ locale, label }: { locale: string; label:
         </svg>
       )}
       {label}
-    </button>
+    </Button>
   );
 }

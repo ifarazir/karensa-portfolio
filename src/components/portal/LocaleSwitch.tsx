@@ -14,7 +14,7 @@ export default function LocaleSwitch({ locale }: { locale: string }) {
     <Link
       href={qs ? `${path}?${qs}` : path}
       hrefLang={other}
-      className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+      className="inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
     >
       {other === "fa" ? "فا" : "EN"}
     </Link>

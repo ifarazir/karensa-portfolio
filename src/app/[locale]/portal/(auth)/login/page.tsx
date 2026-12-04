@@ -4,7 +4,7 @@ import { LoginForm } from "@/components/portal/AuthForms";
 import GoogleButton from "@/components/portal/GoogleButton";
 import { asLocale, getCurrentUser } from "@/lib/portal/access";
 import { googleEnabled } from "@/lib/portal/auth";
-import AuthCard from "../AuthCard";
+import AuthCard, { OrDivider } from "../AuthCard";
 
 export default async function LoginPage({
   params,
@@ -23,11 +23,7 @@ export default async function LoginPage({
       {googleEnabled && (
         <>
           <GoogleButton locale={locale} label={t("google")} />
-          <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            {t("or")}
-            <span className="h-px flex-1 bg-border" />
-          </div>
+          <OrDivider label={t("or")} />
         </>
       )}
       <LoginForm locale={locale} initialError={error ?? null} />

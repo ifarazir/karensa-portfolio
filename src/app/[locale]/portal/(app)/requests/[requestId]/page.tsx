@@ -2,12 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
+import { Ban, Eye, ListPlus, RotateCcw, Undo2 } from "lucide-react";
 import CommentForm from "@/components/portal/CommentForm";
+import { ActionButton, AutoSubmitSelect, FormDialog } from "@/components/portal/dialogs";
 import RoundBuilder from "@/components/portal/RoundBuilder";
 import Rounds from "@/components/portal/Rounds";
-import SubmitButton from "@/components/portal/SubmitButton";
+import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import Timeline from "@/components/portal/Timeline";
-import { Badge, FileList, PRIORITY_TONE, Ref, REQUEST_TONE, SectionTitle } from "@/components/portal/ui";
+import { Badge, DetailRow, Field, FileList, PageHeader, PRIORITY_TONE, Ref, REQUEST_TONE } from "@/components/portal/ui";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { asLocale, assignableUsers, isTeam, requireProjectView, requireUser } from "@/lib/portal/access";
 import {
   assignRequest,
@@ -49,192 +55,233 @@ export default async function RequestPage({ params }: { params: Promise<{ locale
   const hasOpenRound = rounds.some((r) => !r.answeredAt);
   const statusText =
     team && req.status === "needs_info" ? t("requestStatusTeam.needs_info") : t(`requestStatus.${req.status}`);
+  const fields = { locale, requestId: req.id };
+  const ref = `R-${fmtNum(req.number, locale)}`;
+
+  const actions = (
+    <>
+      {manage && req.status === "submitted" && (
+        <ActionButton
+          action={startReview}
+          fields={fields}
+          successText={t("request.reviewStarted")}
+          trigger={{ label: t("request.startReview"), icon: <Eye aria-hidden />, variant: "outline" }}
+        />
+      )}
+      {manage && !closed && (
+        <>
+          <FormDialog
+            trigger={{
+              label: t("request.reject"),
+              icon: <Ban aria-hidden />,
+              variant: "outline",
+              className: "text-destructive hover:bg-destructive/10 hover:text-destructive",
+            }}
+            title={t("request.reject")}
+            description={t("request.rejectLead")}
+            action={rejectRequest}
+            plain
+            submitLabel={t("request.reject")}
+            submitVariant="danger"
+            cancelLabel={t("common.cancel")}
+          >
+            <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="requestId" value={req.id} />
+            <Field label={t("request.rejectReason")} htmlFor="rj-note">
+              <Textarea id="rj-note" name="note" rows={4} />
+            </Field>
+          </FormDialog>
+          <FormDialog
+            trigger={{ label: t("request.convert"), icon: <ListPlus aria-hidden /> }}
+            title={t("request.convert")}
+            description={t("request.convertLead")}
+            action={convertRequest}
+            plain
+            submitLabel={t("request.convert")}
+            cancelLabel={t("common.cancel")}
+            wide
+          >
+            <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="requestId" value={req.id} />
+            <Field label={t("request.convertTitle")} htmlFor="cv-title">
+              <Input id="cv-title" name="title" defaultValue={req.title} dir="auto" />
+            </Field>
+            <Field label={t("task.assignee")} htmlFor="cv-assignee">
+              <NativeSelect id="cv-assignee" name="assigneeId" defaultValue={req.assigneeId ?? user.id}>
+                <option value="">{t("common.unassigned")}</option>
+                {people.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </NativeSelect>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={t("task.priority")} htmlFor="cv-priority">
+                <NativeSelect id="cv-priority" name="priority" defaultValue={req.priority}>
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>{t(`priority.${p}`)}</option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field label={t("task.dueDate")} htmlFor="cv-due">
+                <Input id="cv-due" name="dueDate" type="date" />
+              </Field>
+            </div>
+            <Field label={t("request.statusNote")} htmlFor="cv-note" optional={t("common.optional")}>
+              <Textarea id="cv-note" name="note" rows={3} />
+            </Field>
+          </FormDialog>
+        </>
+      )}
+      {manage && (req.status === "rejected" || req.status === "withdrawn") && (
+        <ActionButton
+          action={startReview}
+          fields={fields}
+          successText={t("request.reviewStarted")}
+          trigger={{ label: t("request.reopen"), icon: <RotateCcw aria-hidden />, variant: "outline" }}
+        />
+      )}
+      {!team && !closed && (
+        <ActionButton
+          action={withdrawRequest}
+          fields={fields}
+          trigger={{
+            label: t("request.withdraw"),
+            icon: <Undo2 aria-hidden />,
+            variant: "outline",
+            className: "text-destructive hover:bg-destructive/10 hover:text-destructive",
+          }}
+          confirm={{
+            title: t("request.withdrawConfirm"),
+            description: t("request.withdrawLead"),
+            confirmLabel: t("request.withdraw"),
+            cancelLabel: t("common.cancel"),
+            destructive: true,
+          }}
+        />
+      )}
+    </>
+  );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="min-w-0 space-y-8">
-        <header>
-          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <Link href={`/${locale}/portal/projects/${project.id}`} className="hover:text-foreground">
-              {project.name}
-            </Link>
-            <span aria-hidden>/</span>
-            <Ref prefix="R" n={req.number} locale={locale} />
-          </div>
-          <h1 className="text-2xl font-bold leading-snug sm:text-3xl" dir="auto">{req.title}</h1>
-          <div className="mt-3 flex flex-wrap gap-2">
+    <PanelPage
+      locale={locale}
+      crumbs={[
+        { label: project.name, href: `/${locale}/portal/projects/${project.id}` },
+        { label: <span dir="ltr">{ref}</span> },
+      ]}
+    >
+      <PageHeader
+        title={req.title}
+        badges={
+          <>
+            <Ref prefix="R" n={req.number} locale={locale} className="me-1" />
             <Badge tone={REQUEST_TONE[req.status]}>{statusText}</Badge>
             <Badge tone="muted">{t(`requestType.${req.type}`)}</Badge>
-            <Badge tone={PRIORITY_TONE[req.priority]}>{t(`priority.${req.priority}`)}</Badge>
-          </div>
-        </header>
+            {req.priority !== "normal" && <Badge tone={PRIORITY_TONE[req.priority]}>{t(`priority.${req.priority}`)}</Badge>}
+          </>
+        }
+        actions={actions}
+      />
 
-        <section className="p-card p-5">
-          <p className="whitespace-pre-wrap text-sm leading-8" dir="auto">{req.description}</p>
-          {files.length > 0 && (
-            <div className="mt-4 border-t border-border pt-4">
-              <FileList files={files} locale={locale} />
-            </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">{t("request.description")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="whitespace-pre-wrap text-sm leading-8" dir="auto">{req.description}</p>
+              {files.length > 0 && (
+                <div className="border-t pt-4">
+                  <FileList files={files} locale={locale} />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {rounds.length > 0 && (
+            <section className="space-y-3">
+              <div className="space-y-1">
+                <h2 className="text-base font-semibold">{t("request.rounds")}</h2>
+                {!team && hasOpenRound && (
+                  <p className="text-sm leading-6 text-muted-foreground">{t("dashboard.waitingOnYouLead")}</p>
+                )}
+              </div>
+              <Rounds rounds={rounds} locale={locale} canAnswer={!team} />
+            </section>
           )}
-        </section>
 
-        {rounds.length > 0 && (
-          <section>
-            <SectionTitle>{t("request.rounds")}</SectionTitle>
-            {!team && hasOpenRound && (
-              <p className="-mt-1 mb-3 text-sm text-muted-foreground">{t("dashboard.waitingOnYouLead")}</p>
-            )}
-            <Rounds rounds={rounds} locale={locale} canAnswer={!team} />
-          </section>
-        )}
+          {manage && !closed && !hasOpenRound && (
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-base">{t("request.sendQuestions")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <RoundBuilder action={sendRound} requestId={req.id} locale={locale} />
+              </CardContent>
+            </Card>
+          )}
 
-        {manage && !closed && !hasOpenRound && (
-          <section className="p-card p-5">
-            <SectionTitle>{t("request.sendQuestions")}</SectionTitle>
-            <RoundBuilder action={sendRound} requestId={req.id} locale={locale} />
-          </section>
-        )}
+          <Card>
+            <CardHeader className="pb-4">
+              <CardTitle className="text-base">{t("timeline.title")}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <Timeline items={events} locale={locale} kind="request" />
+              <CommentForm kind="request" targetId={req.id} locale={locale} team={team} />
+            </CardContent>
+          </Card>
+        </div>
 
-        <section>
-          <SectionTitle>{t("timeline.title")}</SectionTitle>
-          <div className="space-y-5">
-            <Timeline items={events} locale={locale} kind="request" />
-            <CommentForm kind="request" targetId={req.id} locale={locale} team={team} />
-          </div>
-        </section>
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">{t("request.details")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="divide-y">
+                <DetailRow label={t("common.status")}>
+                  <Badge tone={REQUEST_TONE[req.status]}>{statusText}</Badge>
+                </DetailRow>
+                <DetailRow label={t("common.type")}>{t(`requestType.${req.type}`)}</DetailRow>
+                <DetailRow label={t("request.priority")}>{t(`priority.${req.priority}`)}</DetailRow>
+                <DetailRow label={t("request.createdBy")}>{names.get(req.createdById ?? "")?.name ?? "—"}</DetailRow>
+                <DetailRow label={t("request.createdAt")}>{fmtDate(req.createdAt, locale)}</DetailRow>
+                {!manage && (
+                  <DetailRow label={t("request.assignee")}>
+                    {names.get(req.assigneeId ?? "")?.name ?? t("common.karensa")}
+                  </DetailRow>
+                )}
+                {task && (
+                  <DetailRow label={t("request.linkedTask")}>
+                    <Link href={`/${locale}/portal/tasks/${task.id}`} className="underline-offset-4 hover:underline">
+                      <span dir="ltr">T-{fmtNum(task.number, locale)}</span> · {t(`taskStatus.${task.status}`)}
+                    </Link>
+                  </DetailRow>
+                )}
+              </dl>
+              {manage && (
+                <div className="mt-3 grid gap-2 border-t pt-4">
+                  <span className="text-sm text-muted-foreground">{t("request.assignee")}</span>
+                  <AutoSubmitSelect
+                    key={req.assigneeId ?? "none"}
+                    action={assignRequest}
+                    fields={fields}
+                    name="assigneeId"
+                    label={t("request.assignee")}
+                    defaultValue={req.assigneeId ?? ""}
+                    successText={t("request.assigned")}
+                    options={[
+                      { value: "", label: t("common.unassigned") },
+                      ...people.map((p) => ({ value: p.id, label: p.name })),
+                    ]}
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
       </div>
-
-      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-        <dl className="p-card divide-y divide-border text-sm">
-          <Meta label={t("request.createdBy")}>{names.get(req.createdById ?? "")?.name ?? "—"}</Meta>
-          <Meta label={t("request.createdAt")}>{fmtDate(req.createdAt, locale)}</Meta>
-          <Meta label={t("request.assignee")}>
-            {manage ? (
-              <form key={req.assigneeId ?? "none"} action={assignRequest} className="flex gap-2">
-                <input type="hidden" name="locale" value={locale} />
-                <input type="hidden" name="requestId" value={req.id} />
-                <label htmlFor="assigneeId" className="sr-only">{t("request.assignee")}</label>
-                <select id="assigneeId" name="assigneeId" defaultValue={req.assigneeId ?? ""} className="p-input py-1.5">
-                  <option value="">{t("common.unassigned")}</option>
-                  {people.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-                <SubmitButton variant="outline" className="px-3 py-1.5">{t("request.assign")}</SubmitButton>
-              </form>
-            ) : (
-              names.get(req.assigneeId ?? "")?.name ?? t("common.karensa")
-            )}
-          </Meta>
-          {task && (
-            <Meta label={t("request.linkedTask")}>
-              <Link href={`/${locale}/portal/tasks/${task.id}`} className="p-link">
-                T-{fmtNum(task.number, locale)} · {t(`taskStatus.${task.status}`)}
-              </Link>
-            </Meta>
-          )}
-        </dl>
-
-        {manage && !closed && (
-          <div className="p-card space-y-4 p-4">
-            <h2 className="text-sm font-bold">{t("request.manage")}</h2>
-
-            {req.status === "submitted" && (
-              <form action={startReview}>
-                <input type="hidden" name="locale" value={locale} />
-                <input type="hidden" name="requestId" value={req.id} />
-                <SubmitButton variant="outline" className="w-full">{t("request.startReview")}</SubmitButton>
-              </form>
-            )}
-
-            <details className="group rounded-lg border border-border">
-              <summary className="cursor-pointer list-none px-3 py-2 text-sm font-semibold marker:hidden">
-                {t("request.convert")}
-              </summary>
-              <form action={convertRequest} className="space-y-3 border-t border-border p-3">
-                <input type="hidden" name="locale" value={locale} />
-                <input type="hidden" name="requestId" value={req.id} />
-                <div>
-                  <label htmlFor="cv-title" className="p-label text-xs">{t("request.convertTitle")}</label>
-                  <input id="cv-title" name="title" defaultValue={req.title} className="p-input" />
-                </div>
-                <div>
-                  <label htmlFor="cv-assignee" className="p-label text-xs">{t("task.assignee")}</label>
-                  <select id="cv-assignee" name="assigneeId" defaultValue={req.assigneeId ?? user.id} className="p-input">
-                    <option value="">{t("common.unassigned")}</option>
-                    {people.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label htmlFor="cv-priority" className="p-label text-xs">{t("task.priority")}</label>
-                    <select id="cv-priority" name="priority" defaultValue={req.priority} className="p-input">
-                      {PRIORITIES.map((p) => (
-                        <option key={p} value={p}>{t(`priority.${p}`)}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="cv-due" className="p-label text-xs">{t("task.dueDate")}</label>
-                    <input id="cv-due" name="dueDate" type="date" className="p-input" />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="cv-note" className="p-label text-xs">
-                    {t("request.statusNote")} <span className="text-muted-foreground">({t("common.optional")})</span>
-                  </label>
-                  <textarea id="cv-note" name="note" rows={2} className="p-input" />
-                </div>
-                <SubmitButton className="w-full">{t("request.convert")}</SubmitButton>
-              </form>
-            </details>
-
-            <details className="rounded-lg border border-border">
-              <summary className="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-destructive marker:hidden">
-                {t("request.reject")}
-              </summary>
-              <form action={rejectRequest} className="space-y-3 border-t border-border p-3">
-                <input type="hidden" name="locale" value={locale} />
-                <input type="hidden" name="requestId" value={req.id} />
-                <div>
-                  <label htmlFor="rj-note" className="p-label text-xs">{t("request.rejectReason")}</label>
-                  <textarea id="rj-note" name="note" rows={3} className="p-input" />
-                </div>
-                <SubmitButton variant="danger" className="w-full">{t("request.reject")}</SubmitButton>
-              </form>
-            </details>
-          </div>
-        )}
-
-        {manage && (req.status === "rejected" || req.status === "withdrawn") && (
-          <form action={startReview} className="p-card p-4">
-            <input type="hidden" name="locale" value={locale} />
-            <input type="hidden" name="requestId" value={req.id} />
-            <SubmitButton variant="outline" className="w-full">{t("request.reopen")}</SubmitButton>
-          </form>
-        )}
-
-        {!team && !closed && (
-          <form action={withdrawRequest}>
-            <input type="hidden" name="locale" value={locale} />
-            <input type="hidden" name="requestId" value={req.id} />
-            <SubmitButton variant="danger" className="w-full" confirm={t("request.withdrawConfirm")}>
-              {t("request.withdraw")}
-            </SubmitButton>
-          </form>
-        )}
-      </aside>
-    </div>
-  );
-}
-
-function Meta({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="px-4 py-3">
-      <dt className="mb-1 text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
+    </PanelPage>
   );
 }

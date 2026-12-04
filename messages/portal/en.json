@@ -5,7 +5,14 @@
     "projects": "Projects",
     "users": "Users",
     "signOut": "Sign out",
-    "backToSite": "Karensa website"
+    "backToSite": "Karensa website",
+    "admin": "Administration",
+    "allProjects": "All projects",
+    "toggleSidebar": "Toggle sidebar",
+    "lightMode": "Light mode",
+    "darkMode": "Dark mode",
+    "language": "فارسی",
+    "account": "Account"
   },
   "auth": {
     "loginTitle": "Sign in to the client portal",
@@ -64,7 +71,14 @@
     "yes": "Yes",
     "no": "No",
     "saved": "Saved.",
-    "back": "Back"
+    "back": "Back",
+    "actions": "Actions",
+    "updated": "Last update",
+    "view": "View",
+    "details": "Details",
+    "status": "Status",
+    "type": "Type",
+    "number": "No."
   },
   "role": {
     "admin": "Admin",
@@ -119,7 +133,18 @@
     "noProjects": "You don't have access to any project yet.",
     "openRequests": "{count} open requests",
     "activeTasks": "{count} active tasks",
-    "recentTasks": "Recent task updates"
+    "recentTasks": "Recent task updates",
+    "stats": {
+      "waiting": "Waiting for your answers",
+      "openRequests": "Open requests",
+      "activeTasks": "Active tasks",
+      "projects": "Projects",
+      "review": "Requests to review",
+      "myTasks": "My active tasks",
+      "waitingClient": "Waiting for client"
+    },
+    "allClear": "Nothing is waiting on you right now.",
+    "seeAll": "See all"
   },
   "project": {
     "requests": "Requests",
@@ -147,7 +172,15 @@
     "create": "Create project",
     "createTitle": "New project",
     "allProjects": "All projects",
-    "noProjects": "No projects yet."
+    "noProjects": "No projects yet.",
+    "removeMemberConfirm": "Remove {name} from this project?",
+    "removeMemberLead": "They lose access to this project's requests and tasks. You can add them back later.",
+    "memberAdded": "Member added.",
+    "memberRemoved": "Member removed.",
+    "settingsLead": "Name, description and status of the project.",
+    "settingsSaved": "Project saved.",
+    "createLead": "You can add clients and team members once it's created.",
+    "inviteLead": "They get an email with a link that works for one week."
   },
   "request": {
     "newTitle": "New request",
@@ -214,7 +247,13 @@
       "invalid_questions": "Some questions are incomplete. Each needs text, and choice questions need at least two options.",
       "generic": "Something went wrong. Please try again.",
       "total_too_large": "All files together are over {mb} MB. Send some of them separately."
-    }
+    },
+    "details": "Details",
+    "convertLead": "A task is created from this request and the client is notified.",
+    "rejectLead": "The client is notified and sees the reason.",
+    "withdrawLead": "The Karensa team will stop working on this request.",
+    "assigned": "Owner updated.",
+    "reviewStarted": "Review started."
   },
   "task": {
     "newTitle": "New task",
@@ -230,7 +269,11 @@
     "statusNote": "Note for the client",
     "statusNotePlaceholder": "e.g. The test build is on the staging server.",
     "completedAt": "Completed",
-    "details": "Details"
+    "details": "Details",
+    "edit": "Edit task",
+    "statusSaved": "Status updated.",
+    "progress": "Progress",
+    "assigned": "Owner updated."
   },
   "timeline": {
     "title": "History and conversation",
@@ -275,7 +318,20 @@
       "self": "You can't change your own role or status.",
       "generic": "Something went wrong. Please try again."
     },
-    "added": "This user already had an account and was added to the project."
+    "added": "This user already had an account and was added to the project.",
+    "user": "User",
+    "status": "Status",
+    "inviteButton": "Invite user",
+    "userActions": "Actions for {name}",
+    "deactivateConfirm": "Deactivate {name}?",
+    "deactivateLead": "They can't sign in until you activate the account again.",
+    "revokeConfirm": "Revoke the invite for {email}?",
+    "revokeLead": "The invite link stops working right away.",
+    "roleSaved": "Role updated.",
+    "statusSaved": "Account updated.",
+    "resent": "Invite sent again.",
+    "revoked": "Invite revoked.",
+    "noPending": "No pending invites."
   },
   "email": {
     "inviteSubject": "Your invitation to the Karensa client portal",

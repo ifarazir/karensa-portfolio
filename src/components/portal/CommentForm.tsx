@@ -1,4 +1,7 @@
 import { getTranslations } from "next-intl/server";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { Locale } from "@/lib/portal/access";
 import { addComment } from "@/lib/portal/actions/comments";
 import ActionForm from "./ActionForm";
@@ -18,25 +21,33 @@ export default async function CommentForm({
 }) {
   const t = await getTranslations({ locale, namespace: "portal" });
   return (
-    <ActionForm action={addComment} errorNs="portal.request.errors" resetOnSuccess className="p-card space-y-3 p-4">
+    <ActionForm
+      action={addComment}
+      errorNs="portal.request.errors"
+      resetOnSuccess
+      className="grid gap-3 rounded-lg border bg-muted/30 p-3"
+    >
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="targetId" value={targetId} />
-      <label htmlFor={`comment-${targetId}`} className="sr-only">{t("timeline.comment")}</label>
-      <textarea
+      <Label htmlFor={`comment-${targetId}`} className="sr-only">{t("timeline.comment")}</Label>
+      <Textarea
         id={`comment-${targetId}`}
         name="body"
         rows={3}
         placeholder={t("timeline.commentPlaceholder")}
-        className="p-input leading-7"
+        className="resize-y bg-background leading-7"
+        dir="auto"
       />
       <FileInput name="files" id={`comment-files-${targetId}`} locale={locale} label="" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {team ? (
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" name="internal" className="size-4 accent-amber-600" />
-            {t("timeline.internalToggle")}
-          </label>
+          <div className="flex items-center gap-2">
+            <Checkbox id={`internal-${targetId}`} name="internal" />
+            <Label htmlFor={`internal-${targetId}`} className="font-normal text-muted-foreground">
+              {t("timeline.internalToggle")}
+            </Label>
+          </div>
         ) : (
           <span />
         )}

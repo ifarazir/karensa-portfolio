@@ -2,18 +2,22 @@
 
 import { useFormStatus } from "react-dom";
 import { Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Button, type ButtonProps } from "@/components/ui/button";
+
+const VARIANT = { primary: "default", outline: "outline", danger: "destructive", ghost: "ghost" } as const;
 
 export default function SubmitButton({
   children,
   variant = "primary",
+  size,
   className,
   confirm,
   name,
   value,
 }: {
   children: React.ReactNode;
-  variant?: "primary" | "outline" | "danger";
+  variant?: keyof typeof VARIANT;
+  size?: ButtonProps["size"];
   className?: string;
   /** Ask before submitting. */
   confirm?: string;
@@ -21,21 +25,22 @@ export default function SubmitButton({
   value?: string;
 }) {
   const { pending } = useFormStatus();
-  const base = variant === "primary" ? "p-btn" : variant === "danger" ? "p-btn-danger" : "p-btn-outline";
   return (
-    <button
+    <Button
       type="submit"
       name={name}
       value={value}
+      variant={VARIANT[variant]}
+      size={size}
       disabled={pending}
       aria-busy={pending}
-      className={cn(base, className)}
+      className={className}
       onClick={(e) => {
         if (confirm && !window.confirm(confirm)) e.preventDefault();
       }}
     >
-      {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+      {pending && <Loader2 className="animate-spin" aria-hidden />}
       {children}
-    </button>
+    </Button>
   );
 }

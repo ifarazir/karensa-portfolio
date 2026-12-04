@@ -33,3 +33,11 @@ export function listSep(l: Locale) {
 export function toDateInput(d: Date | null | undefined) {
   return d ? d.toISOString().slice(0, 10) : "";
 }
+
+/**
+ * Wraps a value in Unicode isolates (FSI…PDI) so a Persian name inside an
+ * English sentence, or the reverse, keeps the sentence's word order.
+ */
+export function isolate(text: string) {
+  return `\u2068${text}\u2069`;
+}

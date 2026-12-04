@@ -1,19 +1,21 @@
-import Link from "next/link";
 import { Paperclip } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Badge as UIBadge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/portal/access";
 import { fmtNum, fmtSize } from "@/lib/portal/format";
 
-type Tone = "neutral" | "blue" | "amber" | "green" | "red" | "violet" | "muted";
+export type Tone = "neutral" | "blue" | "amber" | "green" | "red" | "violet" | "muted";
 
-const TONES: Record<Tone, string> = {
-  neutral: "bg-secondary text-foreground",
-  muted: "bg-secondary text-muted-foreground",
-  blue: "bg-sky-100 text-sky-900 dark:bg-sky-400/15 dark:text-sky-200",
-  amber: "bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200",
-  green: "bg-emerald-100 text-emerald-900 dark:bg-emerald-400/15 dark:text-emerald-200",
-  red: "bg-red-100 text-red-900 dark:bg-red-400/15 dark:text-red-200",
-  violet: "bg-violet-100 text-violet-900 dark:bg-violet-400/15 dark:text-violet-200",
+const DOTS: Record<Tone, string> = {
+  neutral: "bg-foreground/60",
+  muted: "bg-muted-foreground/40",
+  blue: "bg-sky-500",
+  amber: "bg-amber-500",
+  green: "bg-emerald-500",
+  red: "bg-red-500",
+  violet: "bg-violet-500",
 };
 
 export const REQUEST_TONE: Record<string, Tone> = {
@@ -40,64 +42,121 @@ export const PRIORITY_TONE: Record<string, Tone> = {
   urgent: "red",
 };
 
+/** Outline badge with a colored status dot, as in the shadcn dashboard tables. */
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: React.ReactNode; className?: string }) {
   return (
-    <span
+    <UIBadge
+      variant="outline"
       className={cn(
-        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
-        TONES[tone],
+        "shrink-0 gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 font-medium text-foreground/80",
+        tone === "muted" && "text-muted-foreground",
         className,
       )}
     >
+      <span className={cn("size-1.5 shrink-0 rounded-full", DOTS[tone])} aria-hidden />
       {children}
-    </span>
+    </UIBadge>
   );
 }
 
-export function Ref({ prefix, n, locale }: { prefix: "R" | "T"; n: number; locale: Locale }) {
+export function Ref({ prefix, n, locale, className }: { prefix: "R" | "T"; n: number; locale: Locale; className?: string }) {
   return (
-    <span className="font-mono text-xs text-muted-foreground" dir="ltr">
+    <span className={cn("whitespace-nowrap font-mono text-xs text-muted-foreground", className)} dir="ltr">
       {prefix}-{fmtNum(n, locale)}
     </span>
   );
 }
 
+/** Title block at the top of a page's content. */
 export function PageHeader({
   title,
-  lead,
-  eyebrow,
+  description,
+  badges,
   actions,
 }: {
   title: React.ReactNode;
-  lead?: React.ReactNode;
-  eyebrow?: React.ReactNode;
+  description?: React.ReactNode;
+  badges?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow && <div className="mb-2 text-sm text-muted-foreground">{eyebrow}</div>}
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
-        {lead && <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">{lead}</p>}
+    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div className="min-w-0 space-y-1.5">
+        <h1 className="text-2xl font-bold leading-snug tracking-tight" dir="auto">{title}</h1>
+        {description && <p className="max-w-2xl text-sm leading-7 text-muted-foreground">{description}</p>}
+        {badges && <div className="flex flex-wrap items-center gap-2 pt-1">{badges}</div>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-export function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+export function Empty({
+  icon: Icon,
+  title,
+  children,
+  action,
+  className,
+}: {
+  icon?: LucideIcon;
+  title?: React.ReactNode;
+  children?: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-base font-bold">{children}</h2>
-      {aside}
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center",
+        className,
+      )}
+    >
+      {Icon && (
+        <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted">
+          <Icon className="size-5 text-muted-foreground" aria-hidden />
+        </div>
+      )}
+      {title && <p className="text-sm font-medium">{title}</p>}
+      {children && <p className="max-w-sm text-sm leading-6 text-muted-foreground">{children}</p>}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
+/** Label + control + hint, the standard form row. */
+export function Field({
+  label,
+  htmlFor,
+  optional,
+  hint,
+  children,
+  className,
+}: {
+  label: React.ReactNode;
+  htmlFor?: string;
+  optional?: string;
+  hint?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+    <div className={cn("grid gap-2", className)}>
+      <Label htmlFor={htmlFor}>
+        {label}
+        {optional && <span className="ms-1 font-normal text-muted-foreground">({optional})</span>}
+      </Label>
       {children}
+      {hint && <p className="text-xs leading-5 text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+/** Two-column label/value row used in "Details" cards. */
+export function DetailRow({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-4 py-2 text-sm">
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-end font-medium">{children}</dd>
     </div>
   );
 }
@@ -118,7 +177,7 @@ export function FileList({
             href={`/api/portal/files/${f.id}`}
             target="_blank"
             rel="noopener"
-            className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs hover:bg-secondary"
+            className="inline-flex h-8 max-w-[18rem] items-center gap-2 rounded-md border bg-background px-2.5 text-xs shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
           >
             <Paperclip className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="truncate" dir="auto">{f.fileName}</span>
@@ -130,17 +189,19 @@ export function FileList({
   );
 }
 
-export function RowLink({ href, children }: { href: string; children: React.ReactNode }) {
+/** Small count pill for tab labels. */
+export function Count({ n, locale }: { n: number; locale: Locale }) {
   return (
-    <Link
-      href={href}
-      className="flex flex-col gap-2 px-4 py-3.5 transition-colors hover:bg-secondary/60 sm:flex-row sm:items-center sm:gap-4"
-    >
-      {children}
-    </Link>
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted-foreground/15 px-1.5 text-xs tabular-nums">
+      {fmtNum(n, locale)}
+    </span>
   );
 }
 
-export function List({ children }: { children: React.ReactNode }) {
-  return <div className="p-card divide-y divide-border overflow-hidden">{children}</div>;
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  // Persian letters joined into "two initials" read as a word, so use one.
+  if (!/^[A-Za-z]/.test(parts[0])) return parts[0][0];
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }

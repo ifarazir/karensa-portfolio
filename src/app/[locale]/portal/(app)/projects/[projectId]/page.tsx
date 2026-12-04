@@ -2,17 +2,25 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { Plus } from "lucide-react";
+import { MailPlus, Plus, UserMinus, UserPlus, Users } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
+import { ActionButton, FormDialog } from "@/components/portal/dialogs";
 import { RequestRows, TaskRows } from "@/components/portal/Rows";
+import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
-import { Badge, Empty, PageHeader, SectionTitle } from "@/components/portal/ui";
-import { asLocale, isTeam, requireProjectView, requireUser } from "@/lib/portal/access";
+import { Badge, Empty, Field, initials, PageHeader } from "@/components/portal/ui";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { asLocale, isTeam, requireProjectView, requireUser, type Locale } from "@/lib/portal/access";
 import { addProjectMember, inviteUser, removeProjectMember, updateProject } from "@/lib/portal/actions/admin";
 import { db, schema } from "@/lib/portal/db";
 import { PROJECT_STATUSES, TASK_STATUSES } from "@/lib/portal/db/schema";
-import { listRequests, listTasks, projectMembers } from "@/lib/portal/queries";
 import { UUID_RE } from "@/lib/portal/form";
+import { listRequests, listTasks, projectMembers } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
 const TABS = ["requests", "tasks", "members", "settings"] as const;
@@ -42,79 +50,97 @@ export default async function ProjectPage({
   const team = isTeam(user);
   const base = `/${locale}/portal/projects/${projectId}`;
 
+  const crumbs = admin
+    ? [{ label: t("nav.allProjects"), href: `/${locale}/portal/admin/projects` }, { label: project.name }]
+    : [{ label: t("nav.dashboard"), href: `/${locale}/portal` }, { label: project.name }];
+
   return (
-    <>
+    <PanelPage locale={locale} crumbs={crumbs}>
       <PageHeader
-        eyebrow={
-          project.status !== "active" ? <Badge tone="muted">{t(`projectStatus.${project.status}`)}</Badge> : undefined
-        }
         title={project.name}
-        lead={project.description}
+        description={project.description}
+        badges={
+          project.status !== "active" ? (
+            <Badge tone={project.status === "paused" ? "amber" : "muted"}>{t(`projectStatus.${project.status}`)}</Badge>
+          ) : undefined
+        }
         actions={
           <>
             {access.canManage && (
-              <Link href={`${base}/tasks/new`} className="p-btn-outline">
-                <Plus className="size-4" aria-hidden />
-                {t("project.newTask")}
-              </Link>
+              <Button variant="outline" asChild>
+                <Link href={`${base}/tasks/new`}>
+                  <Plus aria-hidden />
+                  {t("project.newTask")}
+                </Link>
+              </Button>
             )}
-            <Link href={`${base}/requests/new`} className="p-btn">
-              <Plus className="size-4" aria-hidden />
-              {t("project.newRequest")}
-            </Link>
+            <Button asChild>
+              <Link href={`${base}/requests/new`}>
+                <Plus aria-hidden />
+                {t("project.newRequest")}
+              </Link>
+            </Button>
           </>
         }
       />
 
-      <nav className="mb-6 flex gap-1 no-scrollbar overflow-x-auto overflow-y-hidden border-b border-border" aria-label={project.name}>
-        {tabs.map((x) => (
-          <Link
-            key={x}
-            href={`${base}?tab=${x}`}
-            aria-current={tab === x ? "page" : undefined}
-            className={cn(
-              "whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors",
-              tab === x ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t(`project.${x}`)}
-          </Link>
-        ))}
+      {/* URL-driven tabs (server-filtered lists), styled as shadcn Tabs. */}
+      <nav className="no-scrollbar -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label={project.name}>
+        <div className="inline-flex h-9 items-center rounded-lg bg-muted p-1 text-muted-foreground">
+          {tabs.map((x) => (
+            <Link
+              key={x}
+              href={`${base}?tab=${x}`}
+              aria-current={tab === x ? "page" : undefined}
+              className={cn(
+                "inline-flex h-full items-center justify-center whitespace-nowrap rounded-md px-3 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                tab === x ? "bg-background text-foreground shadow" : "hover:text-foreground",
+              )}
+            >
+              {t(`project.${x}`)}
+            </Link>
+          ))}
+        </div>
       </nav>
 
-      {tab === "requests" && (
-        <RequestsTab projectId={projectId} locale={locale} team={team} filter={filter} base={base} />
-      )}
+      {tab === "requests" && <RequestsTab projectId={projectId} locale={locale} team={team} filter={filter} base={base} />}
       {tab === "tasks" && <TasksTab projectId={projectId} locale={locale} filter={filter} base={base} />}
       {tab === "members" && <MembersTab projectId={projectId} locale={locale} admin={admin} />}
       {tab === "settings" && admin && (
-        <form action={updateProject} className="p-card max-w-xl space-y-4 p-5">
-          <input type="hidden" name="locale" value={locale} />
-          <input type="hidden" name="projectId" value={projectId} />
-          <div>
-            <label htmlFor="name" className="p-label">{t("project.name")}</label>
-            <input id="name" name="name" required defaultValue={project.name} className="p-input" />
-          </div>
-          <div>
-            <label htmlFor="description" className="p-label">{t("project.description")}</label>
-            <textarea id="description" name="description" rows={3} defaultValue={project.description ?? ""} className="p-input" />
-          </div>
-          <div>
-            <label htmlFor="status" className="p-label">{t("project.status")}</label>
-            <select id="status" name="status" defaultValue={project.status} className="p-input">
-              {PROJECT_STATUSES.map((s) => (
-                <option key={s} value={s}>{t(`projectStatus.${s}`)}</option>
-              ))}
-            </select>
-          </div>
-          <SubmitButton>{t("common.save")}</SubmitButton>
-        </form>
+        <Card className="max-w-2xl">
+          <CardHeader>
+            <CardTitle className="text-base">{t("project.settings")}</CardTitle>
+            <CardDescription>{t("project.settingsLead")}</CardDescription>
+          </CardHeader>
+          <ActionForm action={updateProject} plain successText={t("project.settingsSaved")} errorClassName="mx-6 mb-6 w-auto">
+            <CardContent className="grid gap-4">
+              <input type="hidden" name="locale" value={locale} />
+              <input type="hidden" name="projectId" value={projectId} />
+              <Field label={t("project.name")} htmlFor="ps-name">
+                <Input id="ps-name" name="name" required maxLength={120} defaultValue={project.name} />
+              </Field>
+              <Field label={t("project.description")} htmlFor="ps-description">
+                <Textarea id="ps-description" name="description" rows={3} maxLength={1000} defaultValue={project.description ?? ""} />
+              </Field>
+              <Field label={t("project.status")} htmlFor="ps-status" className="sm:max-w-xs">
+                <NativeSelect id="ps-status" name="status" defaultValue={project.status}>
+                  {PROJECT_STATUSES.map((s) => (
+                    <option key={s} value={s}>{t(`projectStatus.${s}`)}</option>
+                  ))}
+                </NativeSelect>
+              </Field>
+            </CardContent>
+            <CardFooter className="justify-end border-t pt-6">
+              <SubmitButton>{t("common.save")}</SubmitButton>
+            </CardFooter>
+          </ActionForm>
+        </Card>
       )}
-    </>
+    </PanelPage>
   );
 }
 
-async function FilterBar({ base, tab, filter, locale }: { base: string; tab: string; filter: string; locale: string }) {
+async function FilterBar({ base, tab, filter, locale }: { base: string; tab: string; filter: string; locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "portal.project" });
   const items = [
     ["open", t("filterOpen")],
@@ -122,15 +148,15 @@ async function FilterBar({ base, tab, filter, locale }: { base: string; tab: str
     ["all", t("filterAll")],
   ] as const;
   return (
-    <div className="mb-4 flex gap-1.5">
+    <div className="inline-flex self-start rounded-md border bg-background p-0.5 shadow-sm" role="group">
       {items.map(([key, label]) => (
         <Link
           key={key}
           href={`${base}?tab=${tab}&filter=${key}`}
           aria-current={filter === key ? "true" : undefined}
           className={cn(
-            "rounded-full border px-3 py-1 text-xs font-medium",
-            filter === key ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground",
+            "inline-flex h-7 items-center rounded px-3 text-xs font-medium transition-colors",
+            filter === key ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {label}
@@ -148,7 +174,7 @@ async function RequestsTab({
   base,
 }: {
   projectId: string;
-  locale: "fa" | "en";
+  locale: Locale;
   team: boolean;
   filter: string;
   base: string;
@@ -160,24 +186,14 @@ async function RequestsTab({
   if (filter === "closed") where = and(where, notInArray(schema.request.status, [...open]));
   const rows = await listRequests(where);
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <FilterBar base={base} tab="requests" filter={filter} locale={locale} />
       <RequestRows rows={rows} locale={locale} team={team} emptyText={t("project.noRequests")} />
-    </>
+    </div>
   );
 }
 
-async function TasksTab({
-  projectId,
-  locale,
-  filter,
-  base,
-}: {
-  projectId: string;
-  locale: "fa" | "en";
-  filter: string;
-  base: string;
-}) {
+async function TasksTab({ projectId, locale, filter, base }: { projectId: string; locale: Locale; filter: string; base: string }) {
   const t = await getTranslations({ locale, namespace: "portal" });
   let where: SQL | undefined = eq(schema.task.projectId, projectId);
   if (filter === "open") where = and(where, notInArray(schema.task.status, ["done"]));
@@ -187,14 +203,14 @@ async function TasksTab({
   const order = new Map(TASK_STATUSES.map((s, i) => [s, i]));
   rows.sort((a, b) => (order.get(a.status) ?? 0) - (order.get(b.status) ?? 0));
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <FilterBar base={base} tab="tasks" filter={filter} locale={locale} />
       <TaskRows rows={rows} locale={locale} emptyText={t("project.noTasks")} />
-    </>
+    </div>
   );
 }
 
-async function MembersTab({ projectId, locale, admin }: { projectId: string; locale: "fa" | "en"; admin: boolean }) {
+async function MembersTab({ projectId, locale, admin }: { projectId: string; locale: Locale; admin: boolean }) {
   const t = await getTranslations({ locale, namespace: "portal" });
   const members = await projectMembers(projectId);
   const clients = members.filter((m) => m.role === "client");
@@ -210,101 +226,127 @@ async function MembersTab({ projectId, locale, admin }: { projectId: string; loc
     : [];
 
   const group = (title: string, list: typeof members) => (
-    <section>
-      <SectionTitle>{title}</SectionTitle>
-      {list.length === 0 ? (
-        <Empty>{t("project.noMembers")}</Empty>
-      ) : (
-        <div className="p-card divide-y divide-border">
-          {list.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{m.name}</span>
-                  {!m.active && <Badge tone="red">{t("users.inactive")}</Badge>}
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {list.length === 0 ? (
+          <p className="py-4 text-sm text-muted-foreground">{t("project.noMembers")}</p>
+        ) : (
+          <ul className="divide-y">
+            {list.map((m) => (
+              <li key={m.id} className="flex items-center gap-3 py-3">
+                <Avatar className="size-9 rounded-lg">
+                  <AvatarFallback className="rounded-lg text-xs font-semibold">{initials(m.name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-medium">{m.name}</span>
+                    {!m.active && <Badge tone="red">{t("users.inactive")}</Badge>}
+                  </div>
+                  {admin && <div className="truncate text-xs text-muted-foreground" dir="ltr">{m.email}</div>}
                 </div>
-                {admin && <div className="truncate text-xs text-muted-foreground" dir="ltr">{m.email}</div>}
-              </div>
-              {admin && (
-                <form action={removeProjectMember}>
-                  <input type="hidden" name="locale" value={locale} />
-                  <input type="hidden" name="projectId" value={projectId} />
-                  <input type="hidden" name="userId" value={m.id} />
-                  <SubmitButton variant="danger" className="px-3 py-1.5">{t("project.removeMember")}</SubmitButton>
-                </form>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
+                {admin && (
+                  <ActionButton
+                    action={removeProjectMember}
+                    fields={{ locale, projectId, userId: m.id }}
+                    successText={t("project.memberRemoved")}
+                    trigger={{
+                      label: <span className="sr-only sm:not-sr-only">{t("project.removeMember")}</span>,
+                      icon: <UserMinus aria-hidden />,
+                      variant: "ghost",
+                      size: "sm",
+                      className: "text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
+                    }}
+                    confirm={{
+                      title: t("project.removeMemberConfirm", { name: m.name }),
+                      description: t("project.removeMemberLead"),
+                      confirmLabel: t("project.removeMember"),
+                      cancelLabel: t("common.cancel"),
+                      destructive: true,
+                    }}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-      <div className="space-y-8">
-        {group(t("project.teamMembers"), teamMembers)}
-        {group(t("project.clientMembers"), clients)}
-      </div>
+    <div className="flex flex-col gap-4">
       {admin && (
-        <aside className="space-y-4">
+        <div className="flex flex-wrap gap-2">
           {candidates.length > 0 && (
-            <form action={addProjectMember} className="p-card space-y-3 p-5">
-              <SectionTitle>{t("project.addMember")}</SectionTitle>
+            <FormDialog
+              trigger={{ label: t("project.addMember"), icon: <UserPlus aria-hidden />, variant: "outline" }}
+              title={t("project.addMember")}
+              action={addProjectMember}
+              plain
+              successText={t("project.memberAdded")}
+              submitLabel={t("common.add")}
+              cancelLabel={t("common.cancel")}
+            >
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="projectId" value={projectId} />
-              <label htmlFor="userId" className="p-label">{t("project.addExisting")}</label>
-              <select id="userId" name="userId" required className="p-input" defaultValue="">
-                <option value="" disabled>{t("project.chooseUser")}</option>
-                {candidates.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} · {t(`role.${u.role}`)}
-                  </option>
-                ))}
-              </select>
-              <SubmitButton className="w-full">{t("common.add")}</SubmitButton>
-            </form>
+              <Field label={t("project.addExisting")} htmlFor="pm-user">
+                <NativeSelect id="pm-user" name="userId" required defaultValue="">
+                  <option value="" disabled>{t("project.chooseUser")}</option>
+                  {candidates.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} · {t(`role.${u.role}`)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+            </FormDialog>
           )}
-          <ActionForm
+          <FormDialog
+            trigger={{ label: t("users.inviteButton"), icon: <MailPlus aria-hidden />, variant: "outline" }}
+            title={t("users.invite")}
+            description={t("project.inviteLead")}
             action={inviteUser}
             errorNs="portal.users.errors"
             successText={t("users.inviteSent")}
             successTexts={{ added: t("users.added") }}
-            resetOnSuccess
-            className="p-card space-y-3 p-5"
+            submitLabel={t("users.sendInvite")}
+            cancelLabel={t("common.cancel")}
           >
-            <SectionTitle>{t("project.inviteNew")}</SectionTitle>
             <input type="hidden" name="locale" value={locale} />
             <input type="hidden" name="projectIds" value={projectId} />
-            <div>
-              <label htmlFor="pm-email" className="p-label">{t("users.email")}</label>
-              <input id="pm-email" name="email" type="email" required dir="ltr" className="p-input" />
-            </div>
-            <div>
-              <label htmlFor="pm-name" className="p-label">
-                {t("users.name")} <span className="text-muted-foreground">({t("common.optional")})</span>
-              </label>
-              <input id="pm-name" name="name" className="p-input" />
-            </div>
+            <Field label={t("users.email")} htmlFor="pi-email">
+              <Input id="pi-email" name="email" type="email" required dir="ltr" />
+            </Field>
+            <Field label={t("users.name")} htmlFor="pi-name" optional={t("common.optional")}>
+              <Input id="pi-name" name="name" />
+            </Field>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="pm-role" className="p-label">{t("users.role")}</label>
-                <select id="pm-role" name="role" defaultValue="client" className="p-input">
+              <Field label={t("users.role")} htmlFor="pi-role">
+                <NativeSelect id="pi-role" name="role" defaultValue="client">
                   <option value="client">{t("role.client")}</option>
                   <option value="staff">{t("role.staff")}</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="pm-locale" className="p-label">{t("users.language")}</label>
-                <select id="pm-locale" name="inviteLocale" defaultValue={locale} className="p-input">
+                </NativeSelect>
+              </Field>
+              <Field label={t("users.language")} htmlFor="pi-locale">
+                <NativeSelect id="pi-locale" name="inviteLocale" defaultValue={locale}>
                   <option value="fa">فارسی</option>
                   <option value="en">English</option>
-                </select>
-              </div>
+                </NativeSelect>
+              </Field>
             </div>
-            <SubmitButton className="w-full">{t("users.sendInvite")}</SubmitButton>
-          </ActionForm>
-        </aside>
+          </FormDialog>
+        </div>
+      )}
+      {members.length === 0 && !admin ? (
+        <Empty icon={Users}>{t("project.noMembers")}</Empty>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {group(t("project.teamMembers"), teamMembers)}
+          {group(t("project.clientMembers"), clients)}
+        </div>
       )}
     </div>
   );

@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { CircleHelp, FolderKanban, FolderOpen, Inbox, ListChecks, MessageSquareText, type LucideIcon } from "lucide-react";
 import { RequestRows, TaskRows } from "@/components/portal/Rows";
-import { Badge, Empty, PageHeader, SectionTitle } from "@/components/portal/ui";
-import { asLocale, isTeam, requireUser } from "@/lib/portal/access";
+import { PanelPage } from "@/components/portal/shell/SiteHeader";
+import { Badge, Count, Empty, PageHeader } from "@/components/portal/ui";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { asLocale, isTeam, requireUser, type Locale } from "@/lib/portal/access";
 import { fmtNum } from "@/lib/portal/format";
 import { dashboardFor, projectsFor } from "@/lib/portal/queries";
+import { cn } from "@/lib/utils";
 
 export default async function Dashboard({ params }: { params: Promise<{ locale: string }> }) {
   const locale = asLocale((await params).locale);
@@ -13,80 +18,145 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   const team = isTeam(user);
   const [projects, data] = await Promise.all([projectsFor(user), dashboardFor(user)]);
 
-  const projectGrid =
-    projects.length === 0 ? (
-      <Empty>{user.role === "admin" ? t("project.noProjects") : t("dashboard.noProjects")}</Empty>
-    ) : (
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {projects.map((p) => (
-          <Link
-            key={p.id}
-            href={`/${locale}/portal/projects/${p.id}`}
-            className="p-card block p-5 transition-colors hover:border-foreground/30"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="font-bold">{p.name}</h3>
-              {p.status !== "active" && <Badge tone="muted">{t(`projectStatus.${p.status}`)}</Badge>}
-            </div>
-            {p.description && (
-              <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-muted-foreground">{p.description}</p>
-            )}
-            <div className="mt-4 flex gap-4 text-xs text-muted-foreground">
-              <span>{t("dashboard.openRequests", { count: fmtNum(p.openRequests, locale) })}</span>
-              <span>{t("dashboard.activeTasks", { count: fmtNum(p.activeTasks, locale) })}</span>
-            </div>
-          </Link>
-        ))}
-      </div>
-    );
+  const live = projects.filter((p) => p.status !== "archived");
+  const openRequests = live.reduce((n, p) => n + p.openRequests, 0);
+  const activeTasks = live.reduce((n, p) => n + p.activeTasks, 0);
+
+  const stats: Stat[] = team
+    ? [
+        { label: t("dashboard.stats.review"), value: data.review.length, icon: Inbox, highlight: data.review.length > 0 },
+        { label: t("dashboard.stats.myTasks"), value: data.myTasks.length, icon: ListChecks },
+        { label: t("dashboard.stats.waitingClient"), value: data.myRequests.length, icon: CircleHelp },
+        { label: t("dashboard.stats.projects"), value: live.length, icon: FolderKanban },
+      ]
+    : [
+        { label: t("dashboard.stats.waiting"), value: data.waiting.length, icon: CircleHelp, highlight: data.waiting.length > 0 },
+        { label: t("dashboard.stats.openRequests"), value: openRequests, icon: Inbox },
+        { label: t("dashboard.stats.activeTasks"), value: activeTasks, icon: ListChecks },
+        { label: t("dashboard.stats.projects"), value: live.length, icon: FolderKanban },
+      ];
 
   return (
-    <>
+    <PanelPage locale={locale} crumbs={[{ label: t("nav.dashboard") }]}>
       <PageHeader
         title={t("dashboard.greeting", { name: user.name.split(" ")[0] })}
-        lead={team ? t("dashboard.leadTeam") : t("dashboard.leadClient")}
+        description={team ? t("dashboard.leadTeam") : t("dashboard.leadClient")}
       />
 
-      <div className="space-y-10">
-        {!team && data.waiting.length > 0 && (
-          <section>
-            <SectionTitle>{t("dashboard.waitingOnYou")}</SectionTitle>
-            <p className="-mt-1 mb-3 text-sm text-muted-foreground">{t("dashboard.waitingOnYouLead")}</p>
+      <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+        {stats.map((s) => (
+          <StatCard key={s.label} stat={s} locale={locale} />
+        ))}
+      </div>
+
+      {team ? (
+        <Tabs defaultValue="review" className="flex flex-col gap-4">
+          <div className="no-scrollbar -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+            <TabsList>
+              <TabsTrigger value="review" className="gap-2">
+                {t("dashboard.needsReview")} <Count n={data.review.length} locale={locale} />
+              </TabsTrigger>
+              <TabsTrigger value="tasks" className="gap-2">
+                {t("dashboard.myTasks")} <Count n={data.myTasks.length} locale={locale} />
+              </TabsTrigger>
+              <TabsTrigger value="waiting" className="gap-2">
+                {t("dashboard.myRequests")} <Count n={data.myRequests.length} locale={locale} />
+              </TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value="review" className="mt-0">
+            <RequestRows rows={data.review} locale={locale} team showProject emptyText={t("dashboard.allClear")} />
+          </TabsContent>
+          <TabsContent value="tasks" className="mt-0">
+            <TaskRows rows={data.myTasks} locale={locale} showProject emptyText={t("dashboard.allClear")} />
+          </TabsContent>
+          <TabsContent value="waiting" className="mt-0">
+            <RequestRows rows={data.myRequests} locale={locale} team showProject emptyText={t("common.empty")} />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        data.waiting.length > 0 && (
+          <section className="space-y-3">
+            <SectionHeading title={t("dashboard.waitingOnYou")} description={t("dashboard.waitingOnYouLead")} />
             <RequestRows rows={data.waiting} locale={locale} team={false} showProject emptyText="" />
           </section>
-        )}
+        )
+      )}
 
-        {team && (
-          <>
-            <section>
-              <SectionTitle>{t("dashboard.needsReview")}</SectionTitle>
-              <RequestRows rows={data.review} locale={locale} team showProject emptyText={t("common.empty")} />
-            </section>
-            <section>
-              <SectionTitle>{t("dashboard.myTasks")}</SectionTitle>
-              <TaskRows rows={data.myTasks} locale={locale} showProject emptyText={t("common.empty")} />
-            </section>
-            {data.myRequests.length > 0 && (
-              <section>
-                <SectionTitle>{t("dashboard.myRequests")}</SectionTitle>
-                <RequestRows rows={data.myRequests} locale={locale} team showProject emptyText="" />
-              </section>
-            )}
-          </>
+      <section className="space-y-3">
+        <SectionHeading title={t("dashboard.projects")} />
+        {projects.length === 0 ? (
+          <Empty icon={FolderOpen}>
+            {user.role === "admin" ? t("project.noProjects") : t("dashboard.noProjects")}
+          </Empty>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3">
+            {projects.map((p) => (
+              <Card key={p.id} className="group relative flex flex-col transition-colors hover:border-foreground/25">
+                <CardHeader className="gap-1 space-y-0 pb-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <CardTitle className="text-base leading-snug">
+                      <Link
+                        href={`/${locale}/portal/projects/${p.id}`}
+                        className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                      >
+                        {p.name}
+                      </Link>
+                    </CardTitle>
+                    {p.status !== "active" && <Badge tone="muted">{t(`projectStatus.${p.status}`)}</Badge>}
+                  </div>
+                  {p.description && (
+                    <CardDescription className="line-clamp-2 leading-6">{p.description}</CardDescription>
+                  )}
+                </CardHeader>
+                <CardFooter className="mt-auto gap-4 border-t pt-4 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MessageSquareText className="size-3.5" aria-hidden />
+                    {t("dashboard.openRequests", { count: fmtNum(p.openRequests, locale) })}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ListChecks className="size-3.5" aria-hidden />
+                    {t("dashboard.activeTasks", { count: fmtNum(p.activeTasks, locale) })}
+                  </span>
+                </CardFooter>
+              </Card>
+            ))}
+          </div>
         )}
+      </section>
 
-        <section>
-          <SectionTitle>{t("dashboard.projects")}</SectionTitle>
-          {projectGrid}
+      {!team && data.recentTasks.length > 0 && (
+        <section className="space-y-3">
+          <SectionHeading title={t("dashboard.recentTasks")} />
+          <TaskRows rows={data.recentTasks} locale={locale} showProject emptyText="" />
         </section>
+      )}
+    </PanelPage>
+  );
+}
 
-        {!team && data.recentTasks.length > 0 && (
-          <section>
-            <SectionTitle>{t("dashboard.recentTasks")}</SectionTitle>
-            <TaskRows rows={data.recentTasks} locale={locale} showProject emptyText="" />
-          </section>
-        )}
-      </div>
-    </>
+type Stat = { label: string; value: number; icon: LucideIcon; highlight?: boolean };
+
+function StatCard({ stat, locale }: { stat: Stat; locale: Locale }) {
+  const Icon = stat.icon;
+  return (
+    <Card className={cn(stat.highlight && "border-amber-400/60 bg-amber-50/60 dark:border-amber-400/30 dark:bg-amber-400/5")}>
+      <CardHeader className="flex-row items-start justify-between gap-2 space-y-0 p-4 pb-2 md:p-5 md:pb-2">
+        <CardDescription className="leading-5">{stat.label}</CardDescription>
+        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      </CardHeader>
+      <CardContent className="p-4 pt-0 md:p-5 md:pt-0">
+        <div className="text-2xl font-bold tabular-nums md:text-3xl">{fmtNum(stat.value, locale)}</div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SectionHeading({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="space-y-1">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {description && <p className="text-sm leading-6 text-muted-foreground">{description}</p>}
+    </div>
   );
 }

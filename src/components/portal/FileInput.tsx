@@ -1,7 +1,9 @@
 import { getTranslations } from "next-intl/server";
+import { Label } from "@/components/ui/label";
 import { maxUploadBytes } from "@/lib/portal/storage";
 import type { Locale } from "@/lib/portal/access";
 import { fmtNum } from "@/lib/portal/format";
+import FilePicker from "./FilePicker";
 
 export default async function FileInput({
   name,
@@ -19,22 +21,21 @@ export default async function FileInput({
   const t = await getTranslations({ locale, namespace: "portal.common" });
   const mb = Math.round(maxUploadBytes() / 1024 / 1024);
   return (
-    <div>
+    <div className="grid gap-2">
       {label !== "" && (
-        <label htmlFor={id} className="p-label">
-          {label ?? t("attachments")}{" "}
-          {!required && <span className="text-muted-foreground">({t("optional")})</span>}
-        </label>
+        <Label htmlFor={id}>
+          {label ?? t("attachments")}
+          {!required && <span className="ms-1 font-normal text-muted-foreground">({t("optional")})</span>}
+        </Label>
       )}
-      <input
+      <FilePicker
         id={id}
         name={name}
-        type="file"
-        multiple
         required={required}
-        className="block w-full text-sm text-muted-foreground file:me-3 file:rounded-lg file:border file:border-border file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-accent"
+        locale={locale}
+        ariaLabel={label === "" ? t("attachments") : undefined}
+        labels={{ add: t("addFiles"), remove: t("remove"), hint: t("filesHint", { mb: fmtNum(mb, locale) }) }}
       />
-      <p className="mt-1.5 text-xs text-muted-foreground">{t("filesHint", { mb: fmtNum(mb, locale) })}</p>
     </div>
   );
 }

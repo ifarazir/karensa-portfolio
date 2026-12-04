@@ -4,8 +4,14 @@ import { eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import ActionForm from "@/components/portal/ActionForm";
 import FileInput from "@/components/portal/FileInput";
+import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
-import { PageHeader } from "@/components/portal/ui";
+import { Field } from "@/components/portal/ui";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { asLocale, assignableUsers, requireProjectManage, requireUser } from "@/lib/portal/access";
 import { createTask } from "@/lib/portal/actions/tasks";
 import { db, schema } from "@/lib/portal/db";
@@ -22,55 +28,58 @@ export default async function NewTaskPage({ params }: { params: Promise<{ locale
   if (!project) notFound();
   const t = await getTranslations({ locale, namespace: "portal" });
   const people = await assignableUsers(projectId);
+  const back = `/${locale}/portal/projects/${projectId}?tab=tasks`;
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader
-        eyebrow={<Link href={`/${locale}/portal/projects/${projectId}?tab=tasks`} className="hover:text-foreground">{project.name}</Link>}
-        title={t("task.newTitle")}
-      />
-      <ActionForm action={createTask} errorNs="portal.request.errors" className="p-card space-y-5 p-5 sm:p-6">
-        <input type="hidden" name="locale" value={locale} />
-        <input type="hidden" name="projectId" value={projectId} />
-        <div>
-          <label htmlFor="title" className="p-label">{t("task.title")}</label>
-          <input id="title" name="title" required maxLength={200} className="p-input" />
-        </div>
-        <div>
-          <label htmlFor="description" className="p-label">
-            {t("task.description")} <span className="text-muted-foreground">({t("common.optional")})</span>
-          </label>
-          <textarea id="description" name="description" rows={6} className="p-input leading-7" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label htmlFor="assigneeId" className="p-label">{t("task.assignee")}</label>
-            <select id="assigneeId" name="assigneeId" defaultValue={user.id} className="p-input">
-              <option value="">{t("common.unassigned")}</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="priority" className="p-label">{t("task.priority")}</label>
-            <select id="priority" name="priority" defaultValue="normal" className="p-input">
-              {PRIORITIES.map((p) => (
-                <option key={p} value={p}>{t(`priority.${p}`)}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="dueDate" className="p-label">{t("task.dueDate")}</label>
-            <input id="dueDate" name="dueDate" type="date" className="p-input" />
-          </div>
-        </div>
-        <FileInput name="files" id="files" locale={locale} />
-        <div className="flex justify-end gap-2 border-t border-border pt-5">
-          <Link href={`/${locale}/portal/projects/${projectId}?tab=tasks`} className="p-btn-outline">{t("common.cancel")}</Link>
-          <SubmitButton>{t("task.create")}</SubmitButton>
-        </div>
-      </ActionForm>
-    </div>
+    <PanelPage
+      locale={locale}
+      crumbs={[{ label: project.name, href: back }, { label: t("task.newTitle") }]}
+      className="items-center"
+    >
+      <Card className="w-full max-w-3xl">
+        <CardHeader>
+          <CardTitle className="text-xl leading-snug">{t("task.newTitle")}</CardTitle>
+        </CardHeader>
+        <ActionForm action={createTask} errorNs="portal.request.errors" className="contents" errorClassName="mx-6 mb-6 w-auto">
+          <CardContent className="grid gap-6">
+            <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="projectId" value={projectId} />
+            <Field label={t("task.title")} htmlFor="title">
+              <Input id="title" name="title" required maxLength={200} dir="auto" />
+            </Field>
+            <Field label={t("task.description")} htmlFor="description" optional={t("common.optional")}>
+              <Textarea id="description" name="description" rows={6} className="leading-7" dir="auto" />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label={t("task.assignee")} htmlFor="assigneeId">
+                <NativeSelect id="assigneeId" name="assigneeId" defaultValue={user.id}>
+                  <option value="">{t("common.unassigned")}</option>
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field label={t("task.priority")} htmlFor="priority">
+                <NativeSelect id="priority" name="priority" defaultValue="normal">
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>{t(`priority.${p}`)}</option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field label={t("task.dueDate")} htmlFor="dueDate">
+                <Input id="dueDate" name="dueDate" type="date" />
+              </Field>
+            </div>
+            <FileInput name="files" id="files" locale={locale} />
+          </CardContent>
+          <CardFooter className="justify-end gap-2 border-t pt-6">
+            <Button variant="outline" asChild>
+              <Link href={back}>{t("common.cancel")}</Link>
+            </Button>
+            <SubmitButton>{t("task.create")}</SubmitButton>
+          </CardFooter>
+        </ActionForm>
+      </Card>
+    </PanelPage>
   );
 }

@@ -11,7 +11,7 @@ export default async function ForgotPage({ params }: { params: Promise<{ locale:
     <AuthCard title={t("forgotTitle")} lead={t("forgotLead")}>
       <ForgotForm locale={locale} />
       <p className="mt-6 text-center text-sm">
-        <Link href={`/${locale}/portal/login`} className="p-link">{t("backToLogin")}</Link>
+        <Link href={`/${locale}/portal/login`} className="underline underline-offset-4">{t("backToLogin")}</Link>
       </p>
     </AuthCard>
   );

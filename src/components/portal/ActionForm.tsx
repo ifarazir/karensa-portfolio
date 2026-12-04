@@ -2,45 +2,71 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { FormState } from "@/lib/portal/form";
 import { ACTION_BODY_LIMIT_MB } from "@/lib/portal/limits";
 
 // Leave room for the other form fields in the request body.
 const MAX_FILES_BYTES = (ACTION_BODY_LIMIT_MB - 1) * 1024 * 1024;
 
+type StateAction = (prev: FormState, form: FormData) => Promise<FormState>;
+type PlainAction = (form: FormData) => Promise<void>;
+
 /**
- * A form bound to a server action that returns FormState. Shows the error
- * (translated from `errorNs`) and a success message, picked from
- * `successTexts[state.ok]` or falling back to `successText`.
+ * A form bound to a server action. A "stateful" action returns FormState and
+ * its error is shown under the form (translated from `errorNs`); a `plain`
+ * action returns nothing and counts as a success when it doesn't throw.
+ * Success shows a toast (`successTexts[state.ok]`, else `successText`).
  */
 export default function ActionForm({
   action,
-  errorNs,
+  plain = false,
+  errorNs = "portal.request.errors",
   successText,
   successTexts,
   resetOnSuccess = false,
+  onSuccess,
   className,
+  errorClassName = "mt-4",
   children,
 }: {
-  action: (prev: FormState, form: FormData) => Promise<FormState>;
-  errorNs: string;
+  action: StateAction | PlainAction;
+  plain?: boolean;
+  errorNs?: string;
   successText?: string;
   successTexts?: Record<string, string>;
   resetOnSuccess?: boolean;
+  onSuccess?: () => void;
   className?: string;
+  /** Where the error sits, e.g. inside a card's padding when the form is `contents`. */
+  errorClassName?: string;
   children: React.ReactNode;
 }) {
   const t = useTranslations(errorNs);
   const tFiles = useTranslations("portal.request.errors");
-  const [state, formAction] = useActionState(action, undefined);
+  const [state, formAction] = useActionState<FormState, FormData>(async (prev, form) => {
+    if (plain) {
+      await (action as PlainAction)(form);
+      return { ok: "done" };
+    }
+    return (action as StateAction)(prev, form);
+  }, undefined);
   const [sizeError, setSizeError] = useState<string | null>(null);
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
-    if (state?.ok && resetOnSuccess) ref.current?.reset();
-  }, [state, resetOnSuccess]);
+    if (!state?.ok) return;
+    if (resetOnSuccess) ref.current?.reset();
+    const text = successTexts?.[state.ok] ?? successText;
+    if (text) toast.success(text);
+    onSuccess?.();
+    // Only react to a new result, not to changed callbacks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
-  const success = state?.ok ? (successTexts?.[state.ok] ?? successText) : undefined;
+  const error = sizeError ?? (state?.error ? (t.has(state.error) ? t(state.error) : t("generic")) : null);
 
   return (
     <form
@@ -61,19 +87,11 @@ export default function ActionForm({
       }}
     >
       {children}
-      {sizeError ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">{sizeError}</p>
-      ) : (
-        state?.error && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
-            {t.has(state.error) ? t(state.error) : t("generic")}
-          </p>
-        )
-      )}
-      {success && (
-        <p role="status" className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">
-          {success}
-        </p>
+      {error && (
+        <Alert variant="destructive" role="alert" className={errorClassName}>
+          <AlertCircle className="size-4" aria-hidden />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
     </form>
   );

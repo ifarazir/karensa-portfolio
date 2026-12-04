@@ -37,6 +37,14 @@
     --variable-reversed-yeh: 0;
     --variable-stylistic-currency: 0;
     --variable-align-numbers: 0;
+    --sidebar-background: 40 28% 94%;
+    --sidebar-foreground: 24 10% 16%;
+    --sidebar-primary: 24 9% 11%;
+    --sidebar-primary-foreground: 40 33% 97%;
+    --sidebar-accent: 38 22% 88%;
+    --sidebar-accent-foreground: 24 9% 11%;
+    --sidebar-border: 36 16% 85%;
+    --sidebar-ring: 24 10% 10%;
   }
 
   .dark {
@@ -72,6 +80,14 @@
     --variable-reversed-yeh: 0;
     --variable-stylistic-currency: 0;
     --variable-align-numbers: 0;
+    --sidebar-background: 30 7% 8.5%;
+    --sidebar-foreground: 40 18% 90%;
+    --sidebar-primary: 40 18% 96%;
+    --sidebar-primary-foreground: 24 9% 11%;
+    --sidebar-accent: 30 5% 14%;
+    --sidebar-accent-foreground: 40 18% 96%;
+    --sidebar-border: 30 5% 16%;
+    --sidebar-ring: 40 18% 80%;
   }
 }
 
@@ -122,35 +138,6 @@
 
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-full border border-foreground/25 bg-transparent px-5 py-2.5 text-sm font-semibold text-foreground transition-all duration-200 hover:bg-foreground hover:text-background hover:-translate-y-0.5 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring;
-  }
-
-  /* ---------- Client portal ---------- */
-  .p-card {
-    @apply rounded-xl border border-border bg-card text-card-foreground;
-  }
-
-  .p-label {
-    @apply mb-1.5 block text-sm font-medium text-foreground;
-  }
-
-  .p-input {
-    @apply block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-foreground/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60;
-  }
-
-  .p-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50;
-  }
-
-  .p-btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
-  }
-
-  .p-btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-destructive/40 bg-background px-4 py-2 text-sm font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive disabled:opacity-50;
-  }
-
-  .p-link {
-    @apply font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground;
   }
 
   /* Monospaced technical label, à la engineering blueprint. */
@@ -256,6 +243,11 @@
   font-variation-settings: "DOTS" var(--variable-dot);
   font-feature-settings: "ss01" var(--variable-fa-num), "ss02" var(--variable-kaf-swash), "ss03" var(--variable-reversed-yeh), "ss06" var(--variable-stylistic-currency), "ss07" var(--variable-align-numbers);
 }
+/* The site's chat widget (Goftino) is hidden in the client panel. */
+html[data-portal] #goftino_w {
+  display: none !important;
+}
+
 /* Clients logo marquee. CSS keyframe animation (not the deprecated <marquee>
    element). Track holds two copies of the items, so sliding by -50% loops
    seamlessly. It never pauses on hover/click because there is no JS involved. */

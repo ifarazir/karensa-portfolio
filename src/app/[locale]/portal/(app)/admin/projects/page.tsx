@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import SubmitButton from "@/components/portal/SubmitButton";
-import { Badge, Empty, List, PageHeader, SectionTitle } from "@/components/portal/ui";
+import { FolderOpen, Plus } from "lucide-react";
+import { FormDialog } from "@/components/portal/dialogs";
+import { PanelPage } from "@/components/portal/shell/SiteHeader";
+import { Badge, Empty, Field, PageHeader } from "@/components/portal/ui";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import { asLocale, requireAdmin } from "@/lib/portal/access";
 import { createProject } from "@/lib/portal/actions/admin";
 import { fmtNum } from "@/lib/portal/format";
@@ -13,53 +18,73 @@ export default async function AdminProjects({ params }: { params: Promise<{ loca
   const t = await getTranslations({ locale, namespace: "portal" });
   const projects = await projectsFor(admin);
 
-  return (
-    <>
-      <PageHeader title={t("project.allProjects")} />
-      <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
-        <section>
-          {projects.length === 0 ? (
-            <Empty>{t("project.noProjects")}</Empty>
-          ) : (
-            <List>
-              {projects.map((p) => (
-                <Link
-                  key={p.id}
-                  href={`/${locale}/portal/projects/${p.id}`}
-                  className="flex items-center gap-4 px-4 py-3.5 hover:bg-secondary/60"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">{p.name}</div>
-                    <div className="mt-1 flex gap-4 text-xs text-muted-foreground">
-                      <span>{t("dashboard.openRequests", { count: fmtNum(p.openRequests, locale) })}</span>
-                      <span>{t("dashboard.activeTasks", { count: fmtNum(p.activeTasks, locale) })}</span>
-                    </div>
-                  </div>
-                  <Badge tone={p.status === "active" ? "green" : "muted"}>{t(`projectStatus.${p.status}`)}</Badge>
-                </Link>
-              ))}
-            </List>
-          )}
-        </section>
+  const create = (
+    <FormDialog
+      trigger={{ label: t("project.createTitle"), icon: <Plus aria-hidden /> }}
+      title={t("project.createTitle")}
+      description={t("project.createLead")}
+      action={createProject}
+      plain
+      submitLabel={t("project.create")}
+      cancelLabel={t("common.cancel")}
+    >
+      <input type="hidden" name="locale" value={locale} />
+      <Field label={t("project.name")} htmlFor="np-name">
+        <Input id="np-name" name="name" required maxLength={120} />
+      </Field>
+      <Field label={t("project.description")} htmlFor="np-description" optional={t("common.optional")}>
+        <Textarea id="np-description" name="description" rows={3} maxLength={1000} />
+      </Field>
+    </FormDialog>
+  );
 
-        <aside>
-          <form action={createProject} className="p-card space-y-4 p-5">
-            <SectionTitle>{t("project.createTitle")}</SectionTitle>
-            <input type="hidden" name="locale" value={locale} />
-            <div>
-              <label htmlFor="name" className="p-label">{t("project.name")}</label>
-              <input id="name" name="name" required maxLength={120} className="p-input" />
-            </div>
-            <div>
-              <label htmlFor="description" className="p-label">
-                {t("project.description")} <span className="text-muted-foreground">({t("common.optional")})</span>
-              </label>
-              <textarea id="description" name="description" rows={3} maxLength={1000} className="p-input" />
-            </div>
-            <SubmitButton className="w-full">{t("project.create")}</SubmitButton>
-          </form>
-        </aside>
-      </div>
-    </>
+  return (
+    <PanelPage
+      locale={locale}
+      crumbs={[{ label: t("nav.admin") }, { label: t("nav.allProjects") }]}
+    >
+      <PageHeader title={t("project.allProjects")} actions={create} />
+
+      {projects.length === 0 ? (
+        <Empty icon={FolderOpen} title={t("project.noProjects")} />
+      ) : (
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="ps-4">{t("project.name")}</TableHead>
+                <TableHead>{t("common.status")}</TableHead>
+                <TableHead className="hidden text-end sm:table-cell">{t("dashboard.stats.openRequests")}</TableHead>
+                <TableHead className="hidden pe-4 text-end sm:table-cell">{t("dashboard.stats.activeTasks")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {projects.map((p) => (
+                <TableRow key={p.id} className="relative">
+                  <TableCell className="w-full max-w-0 ps-4">
+                    <Link
+                      href={`/${locale}/portal/projects/${p.id}`}
+                      className="block truncate font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                    >
+                      {p.name}
+                    </Link>
+                    {p.description && (
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{p.description}</p>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Badge tone={p.status === "active" ? "green" : p.status === "paused" ? "amber" : "muted"}>
+                      {t(`projectStatus.${p.status}`)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="hidden text-end tabular-nums sm:table-cell">{fmtNum(p.openRequests, locale)}</TableCell>
+                  <TableCell className="hidden pe-4 text-end tabular-nums sm:table-cell">{fmtNum(p.activeTasks, locale)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </PanelPage>
   );
 }

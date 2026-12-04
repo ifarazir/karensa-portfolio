@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Logomark } from "@/components/Logo";
 import LocaleSwitch from "@/components/portal/LocaleSwitch";
+import Providers from "@/components/portal/shell/Providers";
 import ThemeToggle from "@/components/ThemeToggle";
 import { asLocale } from "@/lib/portal/access";
 
@@ -16,22 +17,25 @@ export default async function AuthLayout({
   const locale = asLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   return (
-    <div className="flex min-h-dvh flex-col bg-dots">
-      <header className="container-x flex h-16 items-center justify-between">
-        <Link href={`/${locale}`} className="flex items-center gap-2.5 font-semibold">
-          <Logomark invert filled className="h-7 dark:[&_rect]:fill-white dark:[&_use]:stroke-white [&_rect]:fill-slate-950 [&_use]:stroke-slate-950" />
-          <span className="text-sm font-bold">{t("title")}</span>
-        </Link>
-        <div className="flex items-center gap-1">
+    <Providers dir={locale === "fa" ? "rtl" : "ltr"}>
+      <div className="relative flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
+        <div className="absolute end-4 top-4 flex items-center gap-1">
           <Suspense fallback={null}>
             <LocaleSwitch locale={locale} />
           </Suspense>
           <ThemeToggle />
         </div>
-      </header>
-      <main className="flex flex-1 items-start justify-center px-5 pb-16 pt-8 sm:pt-16">
-        <div className="w-full max-w-md">{children}</div>
-      </main>
-    </div>
+        <div className="flex w-full max-w-sm flex-col gap-6">
+          <Link href={`/${locale}`} className="flex items-center gap-2 self-center font-medium">
+            <div className="flex size-7 items-center justify-center rounded-md bg-primary">
+              <Logomark invert filled className="size-4 [&_rect]:fill-primary-foreground [&_use]:stroke-primary-foreground" />
+            </div>
+            <span className="text-sm font-bold">{locale === "fa" ? "استودیو کارنسا" : "Karensa Studio"}</span>
+            <span className="sr-only">{t("title")}</span>
+          </Link>
+          {children}
+        </div>
+      </div>
+    </Providers>
   );
 }
