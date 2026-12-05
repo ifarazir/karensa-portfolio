@@ -6,15 +6,17 @@ import { sendEmail, siteUrl } from "./email";
 import fa from "../../../messages/portal/fa.json";
 import en from "../../../messages/portal/en.json";
 import type { Locale } from "./access";
-import type { Answers, Priority, Project, Question, Request, TaskStatus, User } from "./db/schema";
+import type { Answers, Priority, Project, PushSubscription, Question, Request, TaskStatus, User } from "./db/schema";
 import { fmtDate, fmtNum } from "./format";
+import { cardToPush, sendPush, subscriptionsOf } from "./push";
 import { richTextToPlain } from "./richtext";
 import { sendTelegramCard, teamChatId, type TelegramCard, type Tone } from "./telegram";
 
 /**
- * Every notification goes out by email and, for people who linked Telegram
- * (account page), as a card in their private chat with the bot, in their own
- * language. A few events also post to the team's chat (TELEGRAM_CHAT_ID).
+ * Every notification goes out by email, as a card in the private Telegram
+ * chat of people who linked the bot, and as a web push to every device they
+ * turned it on for (account page), in their own language. A few events also
+ * post to the team's chat (TELEGRAM_CHAT_ID).
  */
 
 type Recipient = Pick<User, "id" | "email" | "name" | "locale" | "telegramChatId">;
@@ -95,7 +97,8 @@ const taskUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/tasks/${id}`);
 const projectUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/projects/${id}`);
 
 /**
- * Sends each recipient their email and, if linked, their Telegram card.
+ * Sends each recipient their email and, if they set them up, their Telegram
+ * card and a push to each of their devices.
  * `team` also posts the card (in Persian) to the team chat; a recipient whose
  * own chat is the team chat then isn't sent it twice.
  */
@@ -106,15 +109,20 @@ async function deliver(
   opts: { team?: boolean } = {},
 ) {
   const team = opts.team ? teamChatId() : null;
+  const devices = card
+    ? await subscriptionsOf(list.map((r) => r.id)).catch(() => new Map<string, PushSubscription[]>())
+    : new Map<string, PushSubscription[]>();
   await Promise.all(
     list.map(async (r) => {
       const l = r.locale as Locale;
       const t = tr(l);
+      const subs = devices.get(r.id) ?? [];
+      const chat = r.telegramChatId && r.telegramChatId !== team ? r.telegramChatId : null;
+      const c = card && (chat || subs.length) ? card(l, t) : null;
       await Promise.all([
         email?.(r, l, t),
-        card && r.telegramChatId && r.telegramChatId !== team
-          ? sendTelegramCard(card(l, t), r.telegramChatId)
-          : undefined,
+        c && chat ? sendTelegramCard(c, chat) : undefined,
+        c && subs.length ? sendPush(subs, cardToPush(c)).catch((err) => console.error("[portal] push:", err)) : undefined,
       ]);
     }),
   );

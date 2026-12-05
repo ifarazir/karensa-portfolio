@@ -362,6 +362,29 @@ export const event = pgTable(
   ],
 );
 
+/**
+ * A browser that turned on web push for a user (account page). One user can
+ * have many: a phone, a laptop, a second browser. The endpoint is unique per
+ * browser profile, so signing in as someone else there moves it to them.
+ */
+export const pushSubscription = pgTable(
+  "push_subscription",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** "Chrome · macOS", from the user agent when it subscribed. */
+    label: text("label").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    lastSuccessAt: timestamp("last_success_at"),
+  },
+  (t) => [index("push_subscription_user_idx").on(t.userId)],
+);
+
 /** Files stored on the server disk under UPLOAD_DIR. */
 export const attachment = pgTable(
   "attachment",
@@ -406,3 +429,4 @@ export type Event = typeof event.$inferSelect;
 export type Attachment = typeof attachment.$inferSelect;
 export type Invitation = typeof invitation.$inferSelect;
 export type Brand = typeof brand.$inferSelect;
+export type PushSubscription = typeof pushSubscription.$inferSelect;

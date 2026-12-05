@@ -1,9 +1,11 @@
+import { desc, eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { Send, Unlink } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
 import { ActionButton } from "@/components/portal/dialogs";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
+import PushDevices from "@/components/portal/PushDevices";
 import TelegramConnect from "@/components/portal/TelegramConnect";
 import { Badge, Field, PageHeader } from "@/components/portal/ui";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +13,9 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { asLocale, requireUser } from "@/lib/portal/access";
 import { disconnectTelegram, sendTelegramTest, updateProfile } from "@/lib/portal/actions/account";
+import { db, schema } from "@/lib/portal/db";
 import { fmtDate } from "@/lib/portal/format";
+import { vapidKeys } from "@/lib/portal/push";
 import { telegramConfigured } from "@/lib/portal/telegram-link";
 
 export default async function AccountPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -19,6 +23,11 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   const linked = Boolean(user.telegramChatId);
+  const devices = await db
+    .select()
+    .from(schema.pushSubscription)
+    .where(eq(schema.pushSubscription.userId, user.id))
+    .orderBy(desc(schema.pushSubscription.createdAt));
 
   return (
     <PanelPage locale={locale} crumbs={[{ label: t("account.title") }]} className="items-center">
@@ -104,6 +113,28 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
             ) : (
               <TelegramConnect />
             )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="text-base">{t("account.push")}</CardTitle>
+              {devices.length > 0 && <Badge tone="green">{t("account.pushDevices", { count: devices.length })}</Badge>}
+            </div>
+            <CardDescription className="leading-6">{t("account.pushLead")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PushDevices
+              publicKey={vapidKeys()?.publicKey ?? null}
+              devices={devices.map((d) => ({
+                id: d.id,
+                endpoint: d.endpoint,
+                label: d.label,
+                since: fmtDate(d.createdAt, locale),
+                lastSent: d.lastSuccessAt ? fmtDate(d.lastSuccessAt, locale) : null,
+              }))}
+            />
           </CardContent>
         </Card>
       </div>

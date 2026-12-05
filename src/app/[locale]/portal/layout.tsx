@@ -7,6 +7,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title: t("title"),
     robots: { index: false, follow: false },
+    manifest: `/${locale === "en" ? "en" : "fa"}/portal/manifest.webmanifest`,
+    appleWebApp: { capable: true, title: locale === "en" ? "Karensa" : "کارنسا", statusBarStyle: "default" },
   };
 }
 

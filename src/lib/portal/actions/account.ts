@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { and, eq } from "drizzle-orm";
 import { getCurrentUser, requireUser } from "../access";
 import { db, schema } from "../db";
-import { localeOf, str, type FormState } from "../form";
+import { localeOf, str, UUID_RE, type FormState } from "../form";
+import { parseSubscription, saveSubscription, sendPush, vapidKeys } from "../push";
 import { telegramApi } from "../telegram";
 import { createLink, telegramConfigured, unlink } from "../telegram-link";
 import fa from "../../../../messages/portal/fa.json";
@@ -49,4 +51,54 @@ export async function sendTelegramTest(form: FormData) {
   if (!user.telegramChatId) return;
   const messages = user.locale === "en" ? en : fa;
   await telegramApi("sendMessage", { chat_id: user.telegramChatId, text: messages.telegramBot.test });
+}
+
+/* ----------------------------- web push ----------------------------- */
+
+/** Saves the subscription the browser just made; returns its row id. */
+export async function savePushSubscription(value: unknown): Promise<{ id: string } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "generic" };
+  if (!vapidKeys()) return { error: "push_failed" };
+  const sub = parseSubscription(value);
+  if (!sub) return { error: "push_failed" };
+  const id = await saveSubscription(user.id, sub, (await headers()).get("user-agent") ?? "");
+  revalidatePath("/[locale]/portal/account", "page");
+  return { id };
+}
+
+/** Removes one of the signed-in user's devices (or this one, by endpoint). */
+export async function removePushDevice(ref: { id?: string; endpoint?: string }) {
+  const user = await getCurrentUser();
+  if (!user) return;
+  const mine = eq(schema.pushSubscription.userId, user.id);
+  if (ref.id && UUID_RE.test(ref.id)) {
+    await db.delete(schema.pushSubscription).where(and(mine, eq(schema.pushSubscription.id, ref.id)));
+  } else if (ref.endpoint) {
+    await db.delete(schema.pushSubscription).where(and(mine, eq(schema.pushSubscription.endpoint, ref.endpoint)));
+  }
+  revalidatePath("/[locale]/portal/account", "page");
+}
+
+/** A test notification to one device, or to all of the user's devices. Returns how many got it. */
+export async function sendPushTest(id?: string): Promise<number> {
+  const user = await getCurrentUser();
+  if (!user) return 0;
+  const mine = eq(schema.pushSubscription.userId, user.id);
+  const subs = await db
+    .select()
+    .from(schema.pushSubscription)
+    .where(id && UUID_RE.test(id) ? and(mine, eq(schema.pushSubscription.id, id)) : mine);
+  const l = user.locale === "en" ? "en" : "fa";
+  const t = (l === "en" ? en : fa).account;
+  const sent = await sendPush(subs, {
+    title: t.pushTestTitle,
+    body: t.pushTestBody,
+    url: `/${l}/portal/account`,
+    tag: "push-test",
+    lang: l,
+    dir: l === "fa" ? "rtl" : "ltr",
+  });
+  revalidatePath("/[locale]/portal/account", "page");
+  return sent;
 }
