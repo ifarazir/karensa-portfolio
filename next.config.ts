@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
     // ActionForm checks the total file size against the same limit before submitting.
     serverActions: { bodySizeLimit: `${ACTION_BODY_LIMIT_MB}mb` },
   },
+  // Serve the Persian home page at the bare domain instead of redirecting:
+  // Google's OAuth brand check reads https://karensastudio.com/ itself and
+  // must find the privacy policy link there. Canonical stays /fa.
+  async rewrites() {
+    return { beforeFiles: [{ source: '/', destination: '/fa' }], afterFiles: [], fallback: [] };
+  },
 };
 
 export default withNextIntl(nextConfig);
