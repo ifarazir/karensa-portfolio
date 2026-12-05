@@ -134,7 +134,10 @@
     "explore": "Explore",
     "studio": "Studio",
     "rights": "All rights reserved.",
-    "madeWith": "Built by Karensa"
+    "madeWith": "Built by Karensa",
+    "legal": "Legal",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
   },
   "projects": {
     "title": "Projects",

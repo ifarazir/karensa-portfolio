@@ -58,7 +58,15 @@ export default function Footer() {
           <p className="faNum">
             © {year} {t("studioInfo.englishName")}. {t("footer.rights")}
           </p>
-          <p>{t("footer.madeWith")}</p>
+          <nav aria-label={t("footer.legal")} className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Link href={`/${locale}/privacy`} className="transition-colors hover:text-foreground">
+              {t("footer.privacy")}
+            </Link>
+            <Link href={`/${locale}/terms`} className="transition-colors hover:text-foreground">
+              {t("footer.terms")}
+            </Link>
+            <span>{t("footer.madeWith")}</span>
+          </nav>
         </div>
       </div>
     </footer>

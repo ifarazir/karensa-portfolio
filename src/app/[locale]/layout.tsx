@@ -137,7 +137,7 @@ function structuredData(locale: string) {
     name: orgName,
     alternateName: "Karensa Studio",
     url: SITE_URL,
-    logo: `${SITE_URL}/icon`,
+    logo: `${SITE_URL}/brand/karensa-logo-512.png`,
     image: `${SITE_URL}/${locale}/opengraph-image`,
     description,
     email: "info@karensastudio.com",
