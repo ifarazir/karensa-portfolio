@@ -247,6 +247,12 @@
 html[data-portal] #goftino_w {
   display: none !important;
 }
+/* An empty dir="auto" field resolves to LTR, which puts a Persian placeholder
+   on the wrong side; follow the page direction until something is typed. */
+input[dir="auto"]:placeholder-shown,
+textarea[dir="auto"]:placeholder-shown {
+  direction: inherit;
+}
 
 /* Clients logo marquee. CSS keyframe animation (not the deprecated <marquee>
    element). Track holds two copies of the items, so sliding by -50% loops
