@@ -3,13 +3,12 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { FolderOpen, Globe, Lock, Mail, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import BrandFields from "@/components/portal/BrandFields";
+import ProjectFields from "@/components/portal/ProjectFields";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
-import { Badge, BrandMark, Empty, Field, PageHeader } from "@/components/portal/ui";
+import { Badge, BrandMark, Empty, PageHeader, ProjectMark } from "@/components/portal/ui";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { asLocale, requireAdmin } from "@/lib/portal/access";
 import { createProject, deleteBrand, updateBrand } from "@/lib/portal/actions/admin";
 import { listSep } from "@/lib/portal/format";
@@ -48,18 +47,11 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
       title={t("project.createTitle")}
       description={t("project.createLead")}
       action={createProject}
-      plain
+      errorNs="portal.project.errors"
       submitLabel={t("project.create")}
       cancelLabel={t("common.cancel")}
     >
-      <input type="hidden" name="locale" value={locale} />
-      <input type="hidden" name="brandId" value={brand.id} />
-      <Field label={t("project.name")} htmlFor="bp-name">
-        <Input id="bp-name" name="name" required maxLength={120} dir="auto" />
-      </Field>
-      <Field label={t("project.description")} htmlFor="bp-description" optional={t("common.optional")}>
-        <Textarea id="bp-description" name="description" rows={3} maxLength={1000} dir="auto" />
-      </Field>
+      <ProjectFields locale={locale} idPrefix="bp" brandId={brand.id} />
     </FormDialog>
   );
 
@@ -146,18 +138,23 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
                 {projects.map((p) => (
                   <TableRow key={p.id} className="relative">
                     <TableCell className="ps-4 align-top">
-                      <Link
-                        href={`/${locale}/portal/projects/${p.id}`}
-                        className="block font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-                        dir="auto"
-                      >
-                        {p.name}
-                      </Link>
-                      {p.status !== "active" && (
-                        <Badge tone={p.status === "paused" ? "amber" : "muted"} className="mt-1">
-                          {t(`projectStatus.${p.status}`)}
-                        </Badge>
-                      )}
+                      <div className="flex items-start gap-3">
+                        <ProjectMark icon={p.icon} className="size-8" />
+                        <div className="min-w-0">
+                          <Link
+                            href={`/${locale}/portal/projects/${p.id}`}
+                            className="block font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                            dir="auto"
+                          >
+                            {p.name}
+                          </Link>
+                          {p.status !== "active" && (
+                            <Badge tone={p.status === "paused" ? "amber" : "muted"} className="mt-1">
+                              {t(`projectStatus.${p.status}`)}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="align-top text-sm">
                       {p.clients.length ? (

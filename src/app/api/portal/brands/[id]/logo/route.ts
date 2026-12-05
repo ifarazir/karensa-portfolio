@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getCurrentUser, isTeam } from "@/lib/portal/access";
 import { db, schema } from "@/lib/portal/db";
-import { readStored } from "@/lib/portal/storage";
+import { imageResponse } from "@/lib/portal/storage";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,18 +26,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!member) return new Response("Not found", { status: 404 });
   }
 
-  let data: Buffer;
-  try {
-    data = await readStored(b.logoKey);
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
-  return new Response(new Uint8Array(data), {
-    headers: {
-      "Content-Type": b.logoType,
-      "Content-Length": String(data.length),
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, max-age=3600",
-    },
-  });
+  return imageResponse(b.logoKey, b.logoType);
 }

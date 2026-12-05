@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -63,16 +64,23 @@ type Props = {
   locale: "fa" | "en";
   user: { name: string; email: string; initials: string };
   isAdmin: boolean;
-  projects: { id: string; name: string }[];
+  projects: { id: string; name: string; icon: string | null }[];
+  /** Admin-only "new project" dialog, rendered on the server and shown as a + next to the projects heading. */
+  newProject?: React.ReactNode;
   labels: SidebarLabels;
 };
 
-export default function AppSidebar({ locale, user, isAdmin, projects, labels }: Props) {
+export default function AppSidebar({ locale, user, isAdmin, projects, newProject, labels }: Props) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const base = `/${locale}/portal`;
   // Close the mobile drawer after picking a page.
   const close = () => isMobile && setOpenMobile(false);
+  // Creating a project from the sidebar redirects to it; close the drawer then too.
+  useEffect(() => {
+    if (isMobile) setOpenMobile(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
   const isActive = (href: string, exact = false) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
@@ -114,9 +122,11 @@ export default function AppSidebar({ locale, user, isAdmin, projects, labels }: 
           </SidebarMenu>
         </SidebarGroup>
 
-        {projects.length > 0 && (
+        {(projects.length > 0 || newProject) && (
           <SidebarGroup>
             <SidebarGroupLabel>{labels.projects}</SidebarGroupLabel>
+            {/* Keyed on the path so the dialog closes after it redirects to the new project. */}
+            {newProject && <Fragment key={pathname}>{newProject}</Fragment>}
             <SidebarMenu>
               {projects.map((p) => {
                 const href = `${base}/projects/${p.id}`;
@@ -124,7 +134,13 @@ export default function AppSidebar({ locale, user, isAdmin, projects, labels }: 
                   <SidebarMenuItem key={p.id}>
                     <SidebarMenuButton asChild tooltip={p.name} isActive={isActive(href)}>
                       <Link href={href} onClick={close}>
-                        <Folder />
+                        {p.icon ? (
+                          // Served from an authenticated route, so it skips next/image optimisation.
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.icon} alt="" className="size-4 shrink-0 rounded-[3px] object-contain" />
+                        ) : (
+                          <Folder />
+                        )}
                         <span>{p.name}</span>
                       </Link>
                     </SidebarMenuButton>

@@ -166,6 +166,9 @@ export const project = pgTable("project", {
   name: text("name").notNull(),
   description: text("description"),
   status: text("status").$type<ProjectStatus>().notNull().default("active"),
+  /** Icon file under UPLOAD_DIR, served by /api/portal/projects/[id]/icon. */
+  iconKey: text("icon_key"),
+  iconType: text("icon_type"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

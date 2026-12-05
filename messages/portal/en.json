@@ -13,7 +13,8 @@
     "darkMode": "Dark mode",
     "language": "فارسی",
     "account": "Account",
-    "brands": "Brands"
+    "brands": "Brands",
+    "newProject": "New project"
   },
   "auth": {
     "loginTitle": "Sign in to the client portal",
@@ -178,7 +179,7 @@
     "removeMemberLead": "They lose access to this project's requests and tasks. You can add them back later.",
     "memberAdded": "Member added.",
     "memberRemoved": "Member removed.",
-    "settingsLead": "Name, description and status of the project.",
+    "settingsLead": "The project's icon, name, description, brand and status.",
     "settingsSaved": "Project saved.",
     "createLead": "You can add clients and team members once it's created.",
     "inviteLead": "They get an email with a link that works for one week.",
@@ -186,7 +187,18 @@
     "viewBoard": "Board",
     "view": "View",
     "brand": "Brand",
-    "brandHint": "Link the project to one of the brands."
+    "brandHint": "Link the project to one of the brands.",
+    "icon": "Icon",
+    "chooseIcon": "Choose icon",
+    "iconHint": "PNG, JPG, SVG or ICO, square, up to 2 MB",
+    "removeIcon": "Remove current icon",
+    "errors": {
+      "name_required": "Enter a project name.",
+      "logo_type": "The icon must be PNG, JPG, WebP, GIF, AVIF, SVG or ICO.",
+      "logo_large": "The icon is larger than 2 MB.",
+      "not_found": "This project wasn't found.",
+      "generic": "Couldn't save. Try again."
+    }
   },
   "request": {
     "newTitle": "New request",
@@ -397,7 +409,7 @@
     "notes": "Internal notes",
     "notesHint": "Only the Karensa team sees this.",
     "logo": "Logo",
-    "logoHint": "PNG, JPG or WebP, up to 2 MB",
+    "logoHint": "PNG, JPG, SVG or ICO, up to 2 MB",
     "chooseLogo": "Choose logo",
     "removeLogo": "Remove current logo",
     "none": "No brand",
@@ -420,7 +432,7 @@
     "internalOnly": "Team only",
     "errors": {
       "name_required": "Enter the brand name.",
-      "logo_type": "The logo must be PNG, JPG, WebP, GIF or AVIF.",
+      "logo_type": "The logo must be PNG, JPG, WebP, GIF, AVIF, SVG or ICO.",
       "logo_large": "The logo is larger than 2 MB.",
       "not_found": "This brand wasn't found.",
       "generic": "Couldn't save. Please try again."

@@ -1,4 +1,4 @@
-import { Paperclip } from "lucide-react";
+import { Folder, Paperclip } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Badge as UIBadge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -231,6 +231,28 @@ export function BrandMark({
         <img src={logo} alt="" className="size-full object-contain p-1" />
       ) : (
         initials(name)
+      )}
+    </span>
+  );
+}
+
+/** A project's icon, or a folder when it has none. */
+export function ProjectMark({ icon, className }: { icon: string | null; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-muted-foreground",
+        icon && "bg-white",
+        className,
+      )}
+      aria-hidden
+    >
+      {icon ? (
+        // Served from an authenticated route, so it skips next/image optimisation.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={icon} alt="" className="size-full object-contain p-1" />
+      ) : (
+        <Folder className="size-[45%]" />
       )}
     </span>
   );

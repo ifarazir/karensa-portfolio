@@ -85,16 +85,29 @@ export async function removeStored(storageKey: string) {
 }
 
 
-/* ------------------------------ brand logos ------------------------------ */
+/* ------------------------- brand logos, project icons ------------------------- */
 
-const LOGO_TYPES: Record<string, string> = {
+const IMAGE_TYPES: Record<string, string> = {
   "image/png": ".png",
   "image/jpeg": ".jpg",
   "image/webp": ".webp",
   "image/gif": ".gif",
   "image/avif": ".avif",
+  "image/svg+xml": ".svg",
+  "image/x-icon": ".ico",
 };
-const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+// Browsers often send .ico (and sometimes .svg) with an odd or empty type.
+const TYPE_BY_EXT: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".avif": "image/avif",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+};
+const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
 export class LogoError extends Error {
   constructor(public code: "logo_type" | "logo_large") {
@@ -102,13 +115,40 @@ export class LogoError extends Error {
   }
 }
 
-/** Raster images only (no SVG, which can carry script), up to 2 MB. */
-export async function saveLogo(file: File) {
-  const ext = LOGO_TYPES[file.type];
-  if (!ext) throw new LogoError("logo_type");
-  if (file.size > LOGO_MAX_BYTES) throw new LogoError("logo_large");
-  await mkdir(path.join(uploadDir(), "brands"), { recursive: true });
-  const key = `brands/${randomUUID()}${ext}`;
-  await writeFile(path.join(uploadDir(), key), Buffer.from(await file.arrayBuffer()));
-  return { key, type: file.type };
+/**
+ * Saves a logo or icon image (PNG, JPG, WebP, GIF, AVIF, SVG or ICO, up to
+ * 2 MB) under `folder`. SVG can carry script, so the routes that serve these
+ * files send a sandboxing CSP.
+ */
+export async function saveImage(file: File, folder: "brands" | "projects") {
+  const type = IMAGE_TYPES[file.type] ? file.type : TYPE_BY_EXT[path.extname(file.name).toLowerCase()];
+  if (!type) throw new LogoError("logo_type");
+  if (file.size > IMAGE_MAX_BYTES) throw new LogoError("logo_large");
+  const data = Buffer.from(await file.arrayBuffer());
+  if (type === "image/svg+xml" && !/<svg[\s>]/i.test(data.subarray(0, 4096).toString("utf8"))) {
+    throw new LogoError("logo_type");
+  }
+  await mkdir(path.join(uploadDir(), folder), { recursive: true });
+  const key = `${folder}/${randomUUID()}${IMAGE_TYPES[type]}`;
+  await writeFile(path.join(uploadDir(), key), data);
+  return { key, type };
+}
+
+/** Response for a stored logo or icon; SVG is sandboxed so it can never run script. */
+export async function imageResponse(key: string, type: string) {
+  let data: Buffer;
+  try {
+    data = await readStored(key);
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  return new Response(new Uint8Array(data), {
+    headers: {
+      "Content-Type": type,
+      "Content-Length": String(data.length),
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "Cache-Control": "private, max-age=3600",
+    },
+  });
 }

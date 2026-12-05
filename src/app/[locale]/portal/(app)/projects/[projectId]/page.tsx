@@ -1,16 +1,20 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { Columns3, List, MailPlus, Plus, UserMinus, UserPlus, Users } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
+import LogoPicker from "@/components/portal/LogoPicker";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
 import { RequestRows, TaskRows } from "@/components/portal/Rows";
+import { BoardSkeleton, MembersSkeleton, TableSkeleton } from "@/components/portal/skeletons";
 import TaskBoard, { type BoardTask } from "@/components/portal/TaskBoard";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
-import { Badge, BrandMark, Empty, Field, initials, PageHeader } from "@/components/portal/ui";
+import { Badge, BrandMark, Empty, Field, initials, PageHeader, ProjectMark } from "@/components/portal/ui";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,7 +27,7 @@ import { db, schema } from "@/lib/portal/db";
 import { PRIORITIES, PROJECT_STATUSES, TASK_STATUSES } from "@/lib/portal/db/schema";
 import { fmtDate, fmtNum } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
-import { brandOptions, listRequests, listTasks, logoUrl, projectMembers } from "@/lib/portal/queries";
+import { brandOptions, listRequests, listTasks, logoUrl, projectIconUrl, projectMembers } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
 const TABS = ["requests", "tasks", "members", "settings"] as const;
@@ -58,6 +62,7 @@ export default async function ProjectPage({
     ? await db.select().from(schema.brand).where(eq(schema.brand.id, project.brandId))
     : [];
   const brands = admin && tab === "settings" ? await brandOptions() : [];
+  const icon = projectIconUrl(project);
 
   const crumbs = admin
     ? [{ label: t("nav.allProjects"), href: `/${locale}/portal/admin/projects` }, { label: project.name }]
@@ -66,7 +71,13 @@ export default async function ProjectPage({
   return (
     <PanelPage locale={locale} crumbs={crumbs}>
       <PageHeader
-        title={project.name}
+        title={
+          // The h1 resolves its own direction from the text; keep the icon on the page's start side.
+          <span className="flex items-center gap-3" dir={locale === "fa" ? "rtl" : "ltr"}>
+            <ProjectMark icon={icon} className="size-10" />
+            <span className="min-w-0" dir="auto">{project.name}</span>
+          </span>
+        }
         description={
           brand || project.description ? (
             <>
@@ -130,28 +141,49 @@ export default async function ProjectPage({
         </div>
       </nav>
 
-      {tab === "requests" && <RequestsTab projectId={projectId} locale={locale} team={team} filter={filter} base={base} />}
-      {tab === "tasks" && (
-        <TasksTab projectId={projectId} locale={locale} filter={filter} view={view} base={base} canMove={access.canManage} />
+      {/* Each tab streams on its own: the header and tab bar stay while the list loads.
+          Keyed so switching tab, filter or view shows the skeleton instead of the old list. */}
+      {tab === "requests" && (
+        <Suspense key={`requests-${filter}`} fallback={<ListFallback />}>
+          <RequestsTab projectId={projectId} locale={locale} team={team} filter={filter} base={base} />
+        </Suspense>
       )}
-      {tab === "members" && <MembersTab projectId={projectId} locale={locale} admin={admin} />}
+      {tab === "tasks" && (
+        <Suspense key={`tasks-${filter}-${view}`} fallback={<ListFallback board={view === "board"} toggle />}>
+          <TasksTab projectId={projectId} locale={locale} filter={filter} view={view} base={base} canMove={access.canManage} />
+        </Suspense>
+      )}
+      {tab === "members" && (
+        <Suspense key="members" fallback={<MembersSkeleton />}>
+          <MembersTab projectId={projectId} locale={locale} admin={admin} />
+        </Suspense>
+      )}
       {tab === "settings" && admin && (
         <Card className="max-w-2xl">
           <CardHeader>
             <CardTitle className="text-base">{t("project.settings")}</CardTitle>
             <CardDescription>{t("project.settingsLead")}</CardDescription>
           </CardHeader>
-          {/* Keyed on updatedAt: React resets a form after its action, so remount it from the saved values. */}
           <ActionForm
-            key={project.updatedAt.getTime()}
             action={updateProject}
-            plain
+            errorNs="portal.project.errors"
             successText={t("project.settingsSaved")}
             errorClassName="mx-6 mb-6 w-auto"
           >
-            <CardContent className="grid gap-4">
+            {/* Keyed on updatedAt: React resets a form after its action, so remount the fields from the
+                saved values. Only the fields: remounting the form itself would drop its success toast. */}
+            <CardContent key={project.updatedAt.getTime()} className="grid gap-4">
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="projectId" value={projectId} />
+              <Field label={t("project.icon")} optional={t("common.optional")}>
+                <LogoPicker
+                  current={icon}
+                  id="ps-icon"
+                  name="icon"
+                  removeName="removeIcon"
+                  labels={{ choose: t("project.chooseIcon"), hint: t("project.iconHint"), remove: t("project.removeIcon") }}
+                />
+              </Field>
               <Field label={t("project.name")} htmlFor="ps-name">
                 <Input id="ps-name" name="name" required maxLength={120} defaultValue={project.name} />
               </Field>
@@ -181,6 +213,19 @@ export default async function ProjectPage({
         </Card>
       )}
     </PanelPage>
+  );
+}
+
+/** Filter chips (and the list/board toggle) over a table or board skeleton. */
+function ListFallback({ board = false, toggle = false }: { board?: boolean; toggle?: boolean }) {
+  return (
+    <div className="flex flex-col gap-4" aria-busy="true">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="h-8 w-44 rounded-md" />
+        {toggle && <Skeleton className="h-8 w-36 rounded-md" />}
+      </div>
+      {board ? <BoardSkeleton /> : <TableSkeleton rows={6} />}
+    </div>
   );
 }
 

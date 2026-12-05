@@ -6,13 +6,24 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
-/** Logo field with a live preview; on edit it can also drop the current logo. */
+// Types are listed with extensions too: browsers send .ico and some .svg with odd types.
+const ACCEPT =
+  "image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon," +
+  ".png,.jpg,.jpeg,.webp,.gif,.avif,.svg,.ico";
+
+/** Logo or icon field with a live preview; on edit it can also drop the current image. */
 export default function LogoPicker({
   current,
   labels,
+  name = "logo",
+  removeName = "removeLogo",
+  id = "brand-logo",
 }: {
   current: string | null;
   labels: { choose: string; hint: string; remove: string };
+  name?: string;
+  removeName?: string;
+  id?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -37,10 +48,10 @@ export default function LogoPicker({
       <div className="grid gap-2">
         <input
           ref={input}
-          id="brand-logo"
-          name="logo"
+          id={id}
+          name={name}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+          accept={ACCEPT}
           className="sr-only"
           tabIndex={-1}
           aria-label={labels.choose}
@@ -58,8 +69,8 @@ export default function LogoPicker({
         </div>
         {current && !preview && (
           <div className="flex items-center gap-2">
-            <Checkbox id="brand-remove-logo" name="removeLogo" checked={remove} onCheckedChange={(v) => setRemove(v === true)} />
-            <Label htmlFor="brand-remove-logo" className="text-xs font-normal">
+            <Checkbox id={`${id}-remove`} name={removeName} checked={remove} onCheckedChange={(v) => setRemove(v === true)} />
+            <Label htmlFor={`${id}-remove`} className="text-xs font-normal">
               {labels.remove}
             </Label>
           </div>

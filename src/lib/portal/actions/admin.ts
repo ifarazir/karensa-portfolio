@@ -9,7 +9,7 @@ import { db, schema } from "../db";
 import { PROJECT_STATUSES, USER_ROLES } from "../db/schema";
 import { localeOf, oneOf, optStr, str, uuid, UUID_RE, type FormState } from "../form";
 import { notifyAddedToProject, notifyInvite } from "../notify";
-import { filesFrom, LogoError, removeStored, saveLogo } from "../storage";
+import { filesFrom, LogoError, removeStored, saveImage } from "../storage";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVITE_DAYS = 7;
@@ -20,25 +20,55 @@ function refresh() {
 
 /* ---------------------------- projects ---------------------------- */
 
-export async function createProject(form: FormData) {
+/**
+ * The icon change a project form asks for: a new file, removal (removeIcon),
+ * or undefined to keep the current one. Throws LogoError for a bad file.
+ */
+async function iconChange(form: FormData): Promise<{ iconKey: string | null; iconType: string | null } | undefined> {
+  const [file] = filesFrom(form, "icon");
+  if (file) {
+    const saved = await saveImage(file, "projects");
+    return { iconKey: saved.key, iconType: saved.type };
+  }
+  if (form.get("removeIcon") === "on") return { iconKey: null, iconType: null };
+  return undefined;
+}
+
+export async function createProject(_prev: FormState, form: FormData): Promise<FormState> {
   const locale = localeOf(form);
   await requireAdmin(locale);
   const name = str(form, "name", 120);
-  if (!name) return;
+  if (!name) return { error: "name_required" };
+  let icon: Awaited<ReturnType<typeof iconChange>>;
+  try {
+    icon = await iconChange(form);
+  } catch (e) {
+    if (e instanceof LogoError) return { error: e.code };
+    throw e;
+  }
   const [p] = await db
     .insert(schema.project)
-    .values({ name, description: optStr(form, "description", 1000), brandId: await brandIdOf(form) })
+    .values({ name, description: optStr(form, "description", 1000), brandId: await brandIdOf(form), ...icon })
     .returning();
   refresh();
   redirect(`/${locale}/portal/projects/${p.id}?tab=members`);
 }
 
-export async function updateProject(form: FormData) {
+export async function updateProject(_prev: FormState, form: FormData): Promise<FormState> {
   const locale = localeOf(form);
   await requireAdmin(locale);
   const id = uuid(form, "projectId");
   const name = str(form, "name", 120);
-  if (!name) return;
+  if (!name) return { error: "name_required" };
+  const [current] = await db.select().from(schema.project).where(eq(schema.project.id, id));
+  if (!current) return { error: "not_found" };
+  let icon: Awaited<ReturnType<typeof iconChange>>;
+  try {
+    icon = await iconChange(form);
+  } catch (e) {
+    if (e instanceof LogoError) return { error: e.code };
+    throw e;
+  }
   await db
     .update(schema.project)
     .set({
@@ -46,10 +76,13 @@ export async function updateProject(form: FormData) {
       description: optStr(form, "description", 1000),
       status: oneOf(str(form, "status"), PROJECT_STATUSES, "active"),
       brandId: await brandIdOf(form),
+      ...icon,
       updatedAt: new Date(),
     })
     .where(eq(schema.project.id, id));
+  if (icon && current.iconKey) await removeStored(current.iconKey);
   refresh();
+  return { ok: "saved" };
 }
 
 /** The form's brandId if it names an existing brand, else null ("no brand"). */
@@ -88,7 +121,7 @@ export async function createBrand(_prev: FormState, form: FormData): Promise<For
   let logo: { key: string; type: string } | null = null;
   const [file] = filesFrom(form, "logo");
   try {
-    if (file) logo = await saveLogo(file);
+    if (file) logo = await saveImage(file, "brands");
   } catch (e) {
     if (e instanceof LogoError) return { error: e.code };
     throw e;
@@ -114,7 +147,7 @@ export async function updateBrand(_prev: FormState, form: FormData): Promise<For
   const [file] = filesFrom(form, "logo");
   try {
     if (file) {
-      const saved = await saveLogo(file);
+      const saved = await saveImage(file, "brands");
       logo = { logoKey: saved.key, logoType: saved.type };
     } else if (form.get("removeLogo") === "on") {
       logo = { logoKey: null, logoType: null };

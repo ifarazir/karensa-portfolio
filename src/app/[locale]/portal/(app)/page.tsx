@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { CircleHelp, FolderKanban, FolderOpen, Inbox, ListChecks, MessageSquareText, type LucideIcon } from "lucide-react";
 import { RequestRows, TaskRows } from "@/components/portal/Rows";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
-import { Badge, Count, Empty, PageHeader } from "@/components/portal/ui";
+import { Badge, Count, Empty, PageHeader, ProjectMark } from "@/components/portal/ui";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { asLocale, isTeam, requireUser, type Locale } from "@/lib/portal/access";
@@ -95,14 +95,18 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
               <Card key={p.id} className="group relative flex flex-col transition-colors hover:border-foreground/25">
                 <CardHeader className="gap-1 space-y-0 pb-3">
                   <div className="flex items-start justify-between gap-3">
-                    <CardTitle className="text-base leading-snug">
-                      <Link
-                        href={`/${locale}/portal/projects/${p.id}`}
-                        className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                      >
-                        {p.name}
-                      </Link>
-                    </CardTitle>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <ProjectMark icon={p.icon} />
+                      <CardTitle className="min-w-0 text-base leading-snug">
+                        <Link
+                          href={`/${locale}/portal/projects/${p.id}`}
+                          className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                          dir="auto"
+                        >
+                          {p.name}
+                        </Link>
+                      </CardTitle>
+                    </div>
                     {p.status !== "active" && <Badge tone="muted">{t(`projectStatus.${p.status}`)}</Badge>}
                   </div>
                   {p.description && (

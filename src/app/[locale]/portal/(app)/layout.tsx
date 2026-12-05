@@ -1,11 +1,17 @@
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
+import { Plus } from "lucide-react";
+import { FormDialog } from "@/components/portal/dialogs";
+import ProjectFields from "@/components/portal/ProjectFields";
 import AppSidebar from "@/components/portal/shell/AppSidebar";
+import NavProgress from "@/components/portal/shell/NavProgress";
 import Providers from "@/components/portal/shell/Providers";
 import { initials } from "@/components/portal/ui";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { asLocale, requireUser } from "@/lib/portal/access";
-import { projectsFor } from "@/lib/portal/queries";
+import { createProject } from "@/lib/portal/actions/admin";
+import { brandOptions, projectsFor } from "@/lib/portal/queries";
 
 export default async function AppLayout({
   children,
@@ -22,15 +28,42 @@ export default async function AppLayout({
     cookies(),
   ]);
   const defaultOpen = jar.get("sidebar_state")?.value !== "false";
+  const isAdmin = user.role === "admin";
+
+  const newProject = isAdmin ? (
+    <FormDialog
+      trigger={{
+        label: <span className="sr-only">{t("nav.newProject")}</span>,
+        icon: <Plus aria-hidden />,
+        variant: "ghost",
+        // Same place and size as shadcn's SidebarGroupAction.
+        className:
+          "absolute end-3 top-3.5 size-5 rounded-md p-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground after:absolute after:-inset-2 group-data-[collapsible=icon]:hidden md:after:hidden",
+      }}
+      title={t("project.createTitle")}
+      description={t("project.createLead")}
+      action={createProject}
+      errorNs="portal.project.errors"
+      submitLabel={t("project.create")}
+      cancelLabel={t("common.cancel")}
+    >
+      <ProjectFields locale={locale} idPrefix="qp" brands={await brandOptions()} />
+    </FormDialog>
+  ) : undefined;
 
   return (
     <Providers dir={locale === "fa" ? "rtl" : "ltr"}>
+      {/* useSearchParams needs a Suspense boundary. */}
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
       <SidebarProvider defaultOpen={defaultOpen}>
         <AppSidebar
           locale={locale}
-          isAdmin={user.role === "admin"}
+          isAdmin={isAdmin}
           user={{ name: user.name, email: user.email, initials: initials(user.name) }}
-          projects={projects.filter((p) => p.status !== "archived").map((p) => ({ id: p.id, name: p.name }))}
+          projects={projects.filter((p) => p.status !== "archived").map((p) => ({ id: p.id, name: p.name, icon: p.icon }))}
+          newProject={newProject}
           labels={{
             title: t("title"),
             dashboard: t("nav.dashboard"),

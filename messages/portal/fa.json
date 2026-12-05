@@ -13,7 +13,8 @@
     "darkMode": "حالت تیره",
     "language": "English",
     "account": "حساب کاربری",
-    "brands": "برندها"
+    "brands": "برندها",
+    "newProject": "پروژه‌ی تازه"
   },
   "auth": {
     "loginTitle": "ورود به پنل مشتریان",
@@ -178,7 +179,7 @@
     "removeMemberLead": "دیگر به درخواست‌ها و تسک‌های این پروژه دسترسی ندارد. بعداً می‌توانید دوباره اضافه‌اش کنید.",
     "memberAdded": "عضو اضافه شد.",
     "memberRemoved": "عضو حذف شد.",
-    "settingsLead": "نام، توضیح و وضعیت پروژه.",
+    "settingsLead": "آیکون، نام، توضیح، برند و وضعیت پروژه.",
     "settingsSaved": "پروژه ذخیره شد.",
     "createLead": "بعد از ساخت پروژه، مشتری‌ها و اعضای تیم را اضافه کنید.",
     "inviteLead": "ایمیلی با لینک دعوت برایش می‌رود که یک هفته اعتبار دارد.",
@@ -186,7 +187,18 @@
     "viewBoard": "بورد",
     "view": "نمایش",
     "brand": "برند",
-    "brandHint": "پروژه را به یکی از برندها وصل کنید."
+    "brandHint": "پروژه را به یکی از برندها وصل کنید.",
+    "icon": "آیکون",
+    "chooseIcon": "انتخاب آیکون",
+    "iconHint": "PNG، JPG، SVG یا ICO، مربع، حداکثر ۲ مگابایت",
+    "removeIcon": "حذف آیکون فعلی",
+    "errors": {
+      "name_required": "نام پروژه را وارد کنید.",
+      "logo_type": "آیکون باید PNG، JPG، WebP، GIF، AVIF، SVG یا ICO باشد.",
+      "logo_large": "حجم آیکون بیشتر از ۲ مگابایت است.",
+      "not_found": "این پروژه پیدا نشد.",
+      "generic": "ذخیره انجام نشد. دوباره امتحان کنید."
+    }
   },
   "request": {
     "newTitle": "ثبت درخواست تازه",
@@ -397,7 +409,7 @@
     "notes": "یادداشت داخلی",
     "notesHint": "فقط تیم کارنسا این را می‌بیند.",
     "logo": "لوگو",
-    "logoHint": "PNG، JPG یا WebP، حداکثر ۲ مگابایت",
+    "logoHint": "PNG، JPG، SVG یا ICO، حداکثر ۲ مگابایت",
     "chooseLogo": "انتخاب لوگو",
     "removeLogo": "حذف لوگوی فعلی",
     "none": "بدون برند",
@@ -420,7 +432,7 @@
     "internalOnly": "فقط تیم",
     "errors": {
       "name_required": "نام برند را وارد کنید.",
-      "logo_type": "لوگو باید PNG، JPG، WebP، GIF یا AVIF باشد.",
+      "logo_type": "لوگو باید PNG، JPG، WebP، GIF، AVIF، SVG یا ICO باشد.",
       "logo_large": "حجم لوگو بیشتر از ۲ مگابایت است.",
       "not_found": "این برند پیدا نشد.",
       "generic": "ذخیره انجام نشد. دوباره امتحان کنید."

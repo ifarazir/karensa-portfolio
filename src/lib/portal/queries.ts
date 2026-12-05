@@ -49,6 +49,7 @@ export async function projectsFor(user: User) {
   return projects.map((p) => ({
     ...p,
     brandName: p.brandId ? (bn.get(p.brandId) ?? null) : null,
+    icon: projectIconUrl(p),
     openRequests: rc.get(p.id) ?? 0,
     activeTasks: tc.get(p.id) ?? 0,
   }));
@@ -238,6 +239,10 @@ export async function projectMembers(projectId: string) {
 /* ------------------------------ brands ------------------------------ */
 
 /** Logo URL with a version so a replaced logo isn't served from cache. */
+export function projectIconUrl(p: { id: string; iconKey: string | null; updatedAt: Date }) {
+  return p.iconKey ? `/api/portal/projects/${p.id}/icon?v=${p.updatedAt.getTime()}` : null;
+}
+
 export function logoUrl(b: { id: string; logoKey: string | null; updatedAt: Date }) {
   return b.logoKey ? `/api/portal/brands/${b.id}/logo?v=${b.updatedAt.getTime()}` : null;
 }
@@ -294,6 +299,7 @@ export async function brandDetail(brandId: string) {
     brand: { ...brand, logo: logoUrl(brand) },
     projects: projects.map((p) => ({
       ...p,
+      icon: projectIconUrl(p),
       clients: members.filter((m) => m.projectId === p.id && m.role === "client"),
       team: members.filter((m) => m.projectId === p.id && m.role !== "client"),
     })),
