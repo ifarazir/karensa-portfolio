@@ -43,6 +43,24 @@
     "inviteSubmit": "Create account and sign in",
     "inviteInvalid": "This invitation is invalid, has expired, or was already used.",
     "inviteGoogleNote": "Your Google account must use this same email.",
+    "telegram": "Sign in with Telegram",
+    "telegramCode": "Sign-in code",
+    "telegramSteps": "Open the bot in Telegram and tap Start. If it shows this code, tap “Approve”.",
+    "telegramOpen": "Open the Telegram bot",
+    "telegramPending": "Waiting for Telegram…",
+    "telegramWaiting": "The bot sent you a confirmation. Tap “Approve” there.",
+    "telegramSigningIn": "Approved. Signing you in…",
+    "telegramDenied": "The sign-in was denied in Telegram.",
+    "telegramUnknown": "This Telegram isn't linked to an account. Sign in with Google or email first and connect Telegram on your account page.",
+    "telegramExpired": "This request has expired.",
+    "telegramRetry": "Start again",
+    "telegramCancel": "Cancel",
+    "telegramFailed": "Couldn't reach Telegram. Try again in a moment.",
+    "telegramTooMany": "Too many attempts. Try again in a few minutes.",
+    "miniAppSigningIn": "Signing in with Telegram…",
+    "miniAppNotLinked": "This Telegram isn't linked to a portal account. Sign in with your email and password and connect Telegram on your account page. After that the portal signs you in inside Telegram.",
+    "miniAppFailed": "Couldn't sign in with Telegram. Open the portal from the bot again, or sign in with email.",
+    "miniAppContinue": "Sign in with email",
     "errors": {
       "invalid_credentials": "Wrong email or password.",
       "not_invited": "This email hasn't been invited to the portal. If that's a mistake, let the Karensa team know.",
@@ -146,7 +164,17 @@
       "waitingClient": "Waiting for client"
     },
     "allClear": "Nothing is waiting on you right now.",
-    "seeAll": "See all"
+    "seeAll": "See all",
+    "pushTitle": "Turn on notifications on this device",
+    "pushBody": "See replies, messages and changes to your requests and tasks right away, even when the portal isn't open.",
+    "pushEnable": "Turn on notifications",
+    "pushTest": "Send a test notification",
+    "pushLater": "Later",
+    "pushDoneTitle": "Notifications are on for this device",
+    "pushDoneBody": "Send a test notification to see how they arrive. Manage your devices on your account page.",
+    "pushClose": "Close",
+    "toTest": "Ready for you to test",
+    "toTestLead": "These tasks are done on our side. Check them and mark them done or ask for changes."
   },
   "project": {
     "requests": "Requests",
@@ -291,7 +319,25 @@
     "edit": "Edit task",
     "statusSaved": "Status updated.",
     "progress": "Progress",
-    "assigned": "Owner updated."
+    "assigned": "Owner updated.",
+    "reviewTitle": "This task is ready for you to test",
+    "reviewLead": "Check the work. If it's right, mark it done; otherwise tell us what needs fixing.",
+    "approve": "It's done",
+    "approveTitle": "Mark the task done?",
+    "approveBody": "The task will be marked done and the Karensa team will be told.",
+    "approved": "Task marked done.",
+    "needsChanges": "Needs changes",
+    "changes": "What needs changing",
+    "changesPlaceholder": "Describe what needs fixing. Add screenshots or files if they help.",
+    "sendChanges": "Send changes",
+    "changesSent": "Changes sent. The task is back in progress.",
+    "cancel": "Cancel",
+    "errors": {
+      "changes_required": "Describe what needs fixing.",
+      "too_large": "One of the files is over the size limit.",
+      "blocked_type": "This file type isn't accepted.",
+      "generic": "Something went wrong. Reload the page and try again."
+    }
   },
   "timeline": {
     "title": "History and conversation",
@@ -307,7 +353,9 @@
     "commentPlaceholder": "Write a message…",
     "internalToggle": "Internal note (hidden from the client)",
     "comment": "Send message",
-    "someone": "Deleted user"
+    "someone": "Deleted user",
+    "approved": "{name} approved the task and marked it done",
+    "changes_requested": "{name} asked for changes"
   },
   "users": {
     "title": "Users",
@@ -378,7 +426,11 @@
     "assignedSubject": "New work for you: {title}",
     "assignedBody": "{name} made you the owner of “{title}” in “{project}”.",
     "commentSubject": "New message on “{title}”",
-    "commentBody": "{name} left a message on “{title}” in “{project}”."
+    "commentBody": "{name} left a message on “{title}” in “{project}”.",
+    "taskApprovedSubject": "Approved: {title}",
+    "taskApprovedBody": "{name} reviewed and approved the task “{title}” in “{project}”. The task is done.",
+    "taskChangesSubject": "Changes needed: {title}",
+    "taskChangesBody": "{name} reviewed the task “{title}” in “{project}” and asked for changes. The task is back in progress."
   },
   "board": {
     "empty": "No tasks",
@@ -515,7 +567,10 @@
     "teamMessage": "New message from Karensa",
     "internalNote": "New internal note",
     "by": "By",
-    "note": "Note"
+    "note": "Note",
+    "taskApproved": "Client approved the task",
+    "taskChanges": "Client asked for changes",
+    "changes": "Changes"
   },
   "telegramBot": {
     "cmdStart": "Link your portal account",
@@ -528,7 +583,15 @@
     "unlinked": "🔕 Telegram is unlinked from the Karensa portal. No more notifications will arrive here.",
     "openAccount": "Portal account page",
     "openPortal": "Open the portal",
-    "test": "🔔 Test message: portal notifications will arrive here like this."
+    "test": "🔔 Test message: portal notifications will arrive here like this.",
+    "loginConfirm": "🔐 Sign-in request for the Karensa portal\n\nAccount: {name} ({email})\nDevice: {device}\nCode: {code}\n\nIf the sign-in page shows the same code, tap “Approve”. If you didn't try to sign in, tap “Deny”.",
+    "loginApprove": "✅ Approve",
+    "loginDeny": "Deny",
+    "loginApproved": "✅ Sign-in approved. Go back to the sign-in page; it will finish on its own.",
+    "loginApprovedShort": "Sign-in approved",
+    "loginDenied": "❌ Sign-in denied. Nobody was signed in to your account.",
+    "loginExpired": "⚠️ This sign-in request has expired or was already used. Choose “Sign in with Telegram” on the portal's sign-in page again.",
+    "loginNotLinked": "This Telegram isn't linked to a Karensa portal account.\n\nSign in with Google or email first and connect Telegram on your account page. After that you can sign in with Telegram."
   },
   "account": {
     "title": "Account",

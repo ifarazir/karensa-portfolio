@@ -7,6 +7,7 @@ import {
   ListPlus,
   Lock,
   UserRound,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -14,6 +15,7 @@ import type { Locale } from "@/lib/portal/access";
 import { fmtDate, fmtNum, isolate } from "@/lib/portal/format";
 import type { TimelineItem } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
+import RichText from "./RichText";
 import { Badge, FileList, initials } from "./ui";
 
 const EVENT_ICON: Record<string, LucideIcon> = {
@@ -23,6 +25,7 @@ const EVENT_ICON: Record<string, LucideIcon> = {
   round_sent: CircleHelp,
   round_answered: CircleCheck,
   converted: ListPlus,
+  approved: CircleCheck,
 };
 
 /** Activity feed: comments as message cards, other events as one-line entries on a rail. */
@@ -49,6 +52,28 @@ export default async function Timeline({
         const name = isolate(display);
         const fromTeam = e.actor ? e.actor.role !== "client" : false;
         const date = fmtDate(e.createdAt, locale, true);
+
+        if (e.kind === "changes_requested") {
+          return (
+            <li key={e.id} className="relative flex gap-3">
+              <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border border-amber-300/70 bg-amber-50 ring-4 ring-card dark:border-amber-400/30 dark:bg-amber-950">
+                <Wrench className="size-3.5 text-amber-700 dark:text-amber-300" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1 rounded-lg border border-amber-300/70 bg-background p-3.5 dark:border-amber-400/30">
+                <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  <span className="font-semibold">{t("timeline.changes_requested", { name })}</span>
+                  <time className="ms-auto text-xs text-muted-foreground">{date}</time>
+                </div>
+                {e.body && <RichText value={e.body} />}
+                {e.files.length > 0 && (
+                  <div className="mt-3">
+                    <FileList files={e.files} locale={locale} />
+                  </div>
+                )}
+              </div>
+            </li>
+          );
+        }
 
         if (e.kind === "comment") {
           return (
@@ -108,6 +133,9 @@ export default async function Timeline({
             break;
           case "round_answered":
             text = t("timeline.round_answered", { name });
+            break;
+          case "approved":
+            text = t("timeline.approved", { name });
             break;
           case "converted":
             text = t("timeline.converted", { name, task: `T-${fmtNum(e.meta?.taskNumber ?? 0, locale)}` });

@@ -7,10 +7,12 @@ import ActionForm from "@/components/portal/ActionForm";
 import CommentForm from "@/components/portal/CommentForm";
 import { AutoSubmitSelect, FormDialog } from "@/components/portal/dialogs";
 import DatePicker from "@/components/portal/DatePicker";
+import FileInput from "@/components/portal/FileInput";
 import RichText from "@/components/portal/RichText";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
+import TaskReview from "@/components/portal/TaskReview";
 import Timeline from "@/components/portal/Timeline";
 import { Badge, DetailRow, Field, FileList, PageHeader, PRIORITY_TONE, Ref, TASK_TONE } from "@/components/portal/ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,6 +39,8 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
   const access = await requireProjectView(user, task.projectId);
   const team = isTeam(user);
   const manage = access.canManage;
+  // The client checks the work once the team marks it ready for test.
+  const review = !team && task.status === "ready_for_test";
 
   const [[project], taskFiles, requestFiles, events, names, people, [req]] = await Promise.all([
     db.select().from(schema.project).where(eq(schema.project.id, task.projectId)),
@@ -120,6 +124,23 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
         }
         actions={edit}
       />
+
+      {review && (
+        <TaskReview locale={locale} taskId={task.id}>
+          <Field label={t("task.changes")} htmlFor="tr-changes">
+            <RichTextEditor
+              id="tr-changes"
+              name="changes"
+              label={t("task.changes")}
+              placeholder={t("task.changesPlaceholder")}
+              minHeight={160}
+              stickyToolbar={false}
+              uploadUrl={`/api/portal/projects/${task.projectId}/images`}
+            />
+          </Field>
+          <FileInput name="files" id="tr-files" locale={locale} />
+        </TaskReview>
+      )}
 
       {/* Progress through the workflow */}
       <Card>

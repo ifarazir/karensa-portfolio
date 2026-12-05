@@ -63,7 +63,8 @@ export default async function ProjectPage({
     ? await db.select().from(schema.brand).where(eq(schema.brand.id, project.brandId))
     : [];
   const brands = admin && tab === "settings" ? await brandOptions() : [];
-  const icon = projectIconUrl(project);
+  const ownIcon = projectIconUrl(project);
+  const icon = projectIconUrl(project, brand);
 
   const crumbs = admin
     ? [{ label: t("nav.allProjects"), href: `/${locale}/portal/admin/projects` }, { label: project.name }]
@@ -178,7 +179,7 @@ export default async function ProjectPage({
               <input type="hidden" name="projectId" value={projectId} />
               <Field label={t("project.icon")} optional={t("common.optional")}>
                 <LogoPicker
-                  current={icon}
+                  current={ownIcon}
                   id="ps-icon"
                   name="icon"
                   removeName="removeIcon"

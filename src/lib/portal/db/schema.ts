@@ -322,6 +322,10 @@ export const EVENT_KINDS = [
   "round_sent",
   "round_answered",
   "converted",
+  /** A client accepted a task that was ready for test. */
+  "approved",
+  /** A client sent a task back from ready for test, with what to fix in the body (rich text). */
+  "changes_requested",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
@@ -385,6 +389,29 @@ export const pushSubscription = pgTable(
   (t) => [index("push_subscription_user_idx").on(t.userId)],
 );
 
+/**
+ * "Sign in with Telegram": the login page opens the bot with `token`, the
+ * bot asks the linked user to confirm, and the page (which holds the secret
+ * behind `secretHash`) then gets a session. Short-lived; see telegram-login.ts.
+ */
+export const telegramLogin = pgTable("telegram_login", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** In the t.me deep link. */
+  token: text("token").notNull().unique(),
+  /** sha256 of the secret only the browser that started it knows. */
+  secretHash: text("secret_hash").notNull().unique(),
+  /** Shown on the page and in the bot so the person can match them. */
+  code: text("code").notNull(),
+  /** pending → waiting (bot asked) → approved → used, or denied / unknown (chat not linked). */
+  status: text("status").notNull().default("pending"),
+  userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+  chatId: text("chat_id"),
+  device: text("device").notNull(),
+  locale: text("locale").notNull().default("fa"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+});
+
 /** Files stored on the server disk under UPLOAD_DIR. */
 export const attachment = pgTable(
   "attachment",
@@ -430,3 +457,4 @@ export type Attachment = typeof attachment.$inferSelect;
 export type Invitation = typeof invitation.$inferSelect;
 export type Brand = typeof brand.$inferSelect;
 export type PushSubscription = typeof pushSubscription.$inferSelect;
+export type TelegramLogin = typeof telegramLogin.$inferSelect;

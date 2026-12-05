@@ -1,13 +1,17 @@
 import Link from "next/link";
+import { eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { CircleHelp, FolderKanban, FolderOpen, Inbox, ListChecks, MessageSquareText, type LucideIcon } from "lucide-react";
+import PushPrompt from "@/components/portal/PushPrompt";
 import { RequestRows, TaskRows } from "@/components/portal/Rows";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import { Badge, Count, Empty, PageHeader, ProjectMark } from "@/components/portal/ui";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { asLocale, isTeam, requireUser, type Locale } from "@/lib/portal/access";
+import { db, schema } from "@/lib/portal/db";
 import { fmtNum } from "@/lib/portal/format";
+import { vapidKeys } from "@/lib/portal/push";
 import { dashboardFor, projectsFor } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +20,17 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "portal" });
   const team = isTeam(user);
-  const [projects, data] = await Promise.all([projectsFor(user), dashboardFor(user)]);
+  const [projects, data, [device]] = await Promise.all([
+    projectsFor(user),
+    dashboardFor(user),
+    db
+      .select({ id: schema.pushSubscription.id })
+      .from(schema.pushSubscription)
+      .where(eq(schema.pushSubscription.userId, user.id))
+      .limit(1),
+  ]);
+  // Suggest push to anyone with no device getting it yet.
+  const pushKey = device ? null : (vapidKeys()?.publicKey ?? null);
 
   const live = projects.filter((p) => p.status !== "archived");
   const openRequests = live.reduce((n, p) => n + p.openRequests, 0);
@@ -30,7 +44,12 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
         { label: t("dashboard.stats.projects"), value: live.length, icon: FolderKanban },
       ]
     : [
-        { label: t("dashboard.stats.waiting"), value: data.waiting.length, icon: CircleHelp, highlight: data.waiting.length > 0 },
+        {
+          label: t("dashboard.stats.waiting"),
+          value: data.waiting.length + data.toTest.length,
+          icon: CircleHelp,
+          highlight: data.waiting.length + data.toTest.length > 0,
+        },
         { label: t("dashboard.stats.openRequests"), value: openRequests, icon: Inbox },
         { label: t("dashboard.stats.activeTasks"), value: activeTasks, icon: ListChecks },
         { label: t("dashboard.stats.projects"), value: live.length, icon: FolderKanban },
@@ -42,6 +61,8 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
         title={t("dashboard.greeting", { name: user.name.split(" ")[0] })}
         description={team ? t("dashboard.leadTeam") : t("dashboard.leadClient")}
       />
+
+      {pushKey && <PushPrompt publicKey={pushKey} />}
 
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         {stats.map((s) => (
@@ -75,12 +96,20 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
           </TabsContent>
         </Tabs>
       ) : (
-        data.waiting.length > 0 && (
-          <section className="space-y-3">
-            <SectionHeading title={t("dashboard.waitingOnYou")} description={t("dashboard.waitingOnYouLead")} />
-            <RequestRows rows={data.waiting} locale={locale} team={false} showProject emptyText="" />
-          </section>
-        )
+        <>
+          {data.toTest.length > 0 && (
+            <section className="space-y-3">
+              <SectionHeading title={t("dashboard.toTest")} description={t("dashboard.toTestLead")} />
+              <TaskRows rows={data.toTest} locale={locale} showProject emptyText="" />
+            </section>
+          )}
+          {data.waiting.length > 0 && (
+            <section className="space-y-3">
+              <SectionHeading title={t("dashboard.waitingOnYou")} description={t("dashboard.waitingOnYouLead")} />
+              <RequestRows rows={data.waiting} locale={locale} team={false} showProject emptyText="" />
+            </section>
+          )}
+        </>
       )}
 
       <section className="space-y-3">

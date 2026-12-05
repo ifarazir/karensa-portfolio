@@ -431,6 +431,54 @@ export async function notifyTaskStatus(
   );
 }
 
+/** A client approved a task that was ready for test, or sent it back with what to fix. */
+export async function notifyTaskReview(
+  task: { id: string; title: string; number?: number; assigneeId: string | null },
+  project: Project,
+  actor: User,
+  approved: boolean,
+  changes: string | null,
+  fileCount = 0,
+) {
+  const list = except(await teamRecipients(project.id, task.assigneeId), actor.id);
+  const context = await projectContext(project);
+  const text = changes ? richTextToPlain(changes) : "";
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(
+        r.email,
+        t(approved ? "email.taskApprovedSubject" : "email.taskChangesSubject", { title: task.title }),
+        {
+          locale: l,
+          heading: task.title,
+          paragraphs: [
+            t(approved ? "email.taskApprovedBody" : "email.taskChangesBody", {
+              name: actor.name,
+              title: task.title,
+              project: project.name,
+            }),
+          ],
+          quote: text ? (text.length > 600 ? `${text.slice(0, 600)}…` : text) : null,
+          cta: { label: t("email.viewTask"), url: taskUrl(l, task.id) },
+        },
+      ),
+    (l, t) =>
+      itemCard(l, t, context, project, { kind: "task", ...task }, {
+        emoji: approved ? "✅" : "🛠️",
+        kicker: t(approved ? "telegram.taskApproved" : "telegram.taskChanges"),
+        accent: approved ? "#16a34a" : "#f59e0b",
+        chips: [
+          { text: t(`taskStatus.${approved ? "done" : "in_progress"}`), tone: TASK_TONE[approved ? "done" : "in_progress"] },
+          ...files(l, t, fileCount),
+        ],
+        facts: [person(t, "by", actor.name), now(l, t)],
+        section: text ? { icon: "🛠️", label: t("telegram.changes"), text } : undefined,
+      }),
+    { team: true },
+  );
+}
+
 export async function notifyAssigned(item: Item, project: Project, actor: User, assigneeId: string) {
   if (assigneeId === actor.id) return;
   const r = await recipientById(assigneeId);

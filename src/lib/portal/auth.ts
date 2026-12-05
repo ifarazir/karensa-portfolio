@@ -1,11 +1,14 @@
 import "server-only";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthEndpoint } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
+import { z } from "zod";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db, schema } from "./db";
 import { sendEmail, siteUrl } from "./email";
+import { consumeLogin, miniAppUserId } from "./telegram-login";
 
 export function adminEmails(): string[] {
   return (process.env.PORTAL_ADMIN_EMAILS ?? "")
@@ -41,6 +44,45 @@ const google =
     : undefined;
 
 export const googleEnabled = Boolean(google);
+
+/** POST /api/auth/telegram-login/complete: trades an approved request's secret for a session (telegram-login.ts). */
+const telegramLogin = {
+  id: "telegram-login",
+  endpoints: {
+    telegramLoginComplete: createAuthEndpoint(
+      "/telegram-login/complete",
+      { method: "POST", body: z.object({ secret: z.string().min(20).max(100) }) },
+      async (ctx) => {
+        const userId = await consumeLogin(ctx.body.secret);
+        const user = userId ? await ctx.context.internalAdapter.findUserById(userId) : null;
+        if (!user) throw new APIError("UNAUTHORIZED", { message: "telegram_login_invalid", code: "TELEGRAM_LOGIN_INVALID" });
+        const session = await ctx.context.internalAdapter.createSession(user.id);
+        await setSessionCookie(ctx, { session, user });
+        return ctx.json({ ok: true });
+      },
+    ),
+    /** Opened as a Telegram Mini App: the signed launch data is the proof. */
+    telegramLoginWebApp: createAuthEndpoint(
+      "/telegram-login/webapp",
+      { method: "POST", body: z.object({ initData: z.string().min(1).max(8192) }) },
+      async (ctx) => {
+        const found = await miniAppUserId(ctx.body.initData);
+        if ("error" in found) {
+          throw new APIError(found.error === "not_linked" ? "FORBIDDEN" : "UNAUTHORIZED", {
+            message: found.error,
+            code: found.error === "not_linked" ? "TELEGRAM_NOT_LINKED" : "TELEGRAM_LOGIN_INVALID",
+          });
+        }
+        const user = await ctx.context.internalAdapter.findUserById(found.userId);
+        if (!user) throw new APIError("UNAUTHORIZED", { message: "invalid", code: "TELEGRAM_LOGIN_INVALID" });
+        const session = await ctx.context.internalAdapter.createSession(user.id);
+        await setSessionCookie(ctx, { session, user });
+        return ctx.json({ ok: true });
+      },
+    ),
+  },
+  rateLimit: [{ pathMatcher: (path: string) => path.startsWith("/telegram-login"), window: 60, max: 10 }],
+} satisfies BetterAuthPlugin;
 
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
@@ -150,5 +192,9 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [nextCookies()],
+  // Telegram Web shows Mini Apps in an iframe, where only SameSite=None cookies are sent.
+  advanced: process.env.BETTER_AUTH_URL?.startsWith("https://")
+    ? { defaultCookieAttributes: { sameSite: "none", secure: true } }
+    : undefined,
+  plugins: [telegramLogin, nextCookies()],
 });

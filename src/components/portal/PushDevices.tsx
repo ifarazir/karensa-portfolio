@@ -1,42 +1,16 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { BellOff, BellRing, Loader2, Monitor, Send, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/portal/ui";
 import { Button } from "@/components/ui/button";
-import { removePushDevice, savePushSubscription, sendPushTest } from "@/lib/portal/actions/account";
+import { removePushDevice, sendPushTest } from "@/lib/portal/actions/account";
+import { usePushDevice } from "./usePushDevice";
 
 export type PushDevice = { id: string; endpoint: string; label: string; since: string; lastSent: string | null };
-
-type Support = "checking" | "ok" | "unsupported" | "ios-install";
-
-function base64UrlToBytes(value: string) {
-  const b64 = (value + "=".repeat((4 - (value.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(b64);
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-function detectSupport(): Support {
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  const works = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  // iOS only offers push to a web app added to the home screen.
-  if (ios && !standalone) return "ios-install";
-  return works ? "ok" : "unsupported";
-}
-
-async function registration() {
-  const existing = await navigator.serviceWorker.getRegistration("/");
-  const reg = existing ?? (await navigator.serviceWorker.register("/sw.js", { scope: "/" }));
-  return navigator.serviceWorker.ready.then(() => reg);
-}
 
 /**
  * Push notifications per browser: each phone, laptop or browser profile
@@ -45,70 +19,26 @@ async function registration() {
 export default function PushDevices({ publicKey, devices }: { publicKey: string | null; devices: PushDevice[] }) {
   const t = useTranslations("portal.account");
   const router = useRouter();
-  const [support, setSupport] = useState<Support>("checking");
-  const [permission, setPermission] = useState<NotificationPermission>("default");
-  const [endpoint, setEndpoint] = useState<string | null>(null);
+  const { support, permission, endpoint, enable: subscribe, forget } = usePushDevice(publicKey);
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const s = detectSupport();
-    setSupport(s);
-    if (s !== "ok") return;
-    setPermission(Notification.permission);
-    navigator.serviceWorker
-      .getRegistration("/")
-      .then((reg) => reg?.pushManager.getSubscription())
-      .then((sub) => setEndpoint(sub?.endpoint ?? null))
-      .catch(() => {});
-  }, []);
 
   const current = endpoint ? devices.find((d) => d.endpoint === endpoint) : undefined;
 
   const enable = () =>
     start(async () => {
-      if (!publicKey) return;
-      try {
-        const result = await Notification.requestPermission();
-        setPermission(result);
-        if (result !== "granted") {
-          if (result === "denied") toast.error(t("pushDenied"));
-          return;
-        }
-        const reg = await registration();
-        const key = base64UrlToBytes(publicKey);
-        let sub = await reg.pushManager.getSubscription();
-        // A subscription made with an older key can't be reused.
-        const sameKey =
-          sub?.options.applicationServerKey &&
-          new Uint8Array(sub.options.applicationServerKey).every((b, i) => b === key[i]);
-        if (sub && !sameKey) {
-          await sub.unsubscribe();
-          sub = null;
-        }
-        sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-        const res = await savePushSubscription(sub.toJSON());
-        if ("error" in res) {
-          toast.error(t("errors.push_failed"));
-          return;
-        }
-        setEndpoint(sub.endpoint);
+      const res = await subscribe();
+      if (res.ok) {
         toast.success(t("pushEnabled"));
         router.refresh();
-      } catch (err) {
-        console.error(err);
-        toast.error(t("errors.push_failed"));
-      }
+      } else if (res.reason === "denied") toast.error(t("pushDenied"));
+      else if (res.reason === "failed") toast.error(t("errors.push_failed"));
     });
 
   const remove = (device: PushDevice) => {
     setBusyId(device.id);
     start(async () => {
-      if (device.endpoint === endpoint) {
-        const reg = await navigator.serviceWorker.getRegistration("/");
-        await (await reg?.pushManager.getSubscription())?.unsubscribe().catch(() => {});
-        setEndpoint(null);
-      }
+      if (device.endpoint === endpoint) await forget();
       await removePushDevice({ id: device.id });
       setBusyId(null);
       toast.success(t("pushRemoved"));

@@ -18,7 +18,7 @@ import type { Locale } from "./access";
 
 const TOKEN_TTL_MS = 15 * 60 * 1000;
 
-function tr(locale: Locale) {
+export function tr(locale: Locale) {
   return createTranslator({ locale, messages: { portal: locale === "en" ? en : fa }, namespace: "portal.telegramBot" });
 }
 
@@ -41,7 +41,7 @@ export function validWebhookSecret(header: string | null) {
 }
 
 let username: string | null = null;
-async function botUsername() {
+export async function botUsername() {
   if (!username) {
     const me = await telegramApi<{ username: string }>("getMe");
     username = me.username;
@@ -60,13 +60,15 @@ export async function ensureWebhook() {
   const url = siteUrl("/api/telegram/webhook");
   const { protocol, hostname } = new URL(url);
   if (protocol !== "https:" || hostname === "localhost" || !hostname.includes(".")) return;
-  const info = await telegramApi<{ url: string }>("getWebhookInfo");
-  if (info.url !== url) {
+  // callback_query carries the approve / deny buttons of "sign in with Telegram".
+  const updates = ["message", "callback_query"];
+  const info = await telegramApi<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
+  if (info.url !== url || [...(info.allowed_updates ?? [])].sort().join() !== [...updates].sort().join()) {
     await telegramApi("setWebhook", {
       url,
       secret_token: webhookSecret(),
-      allowed_updates: ["message"],
-      drop_pending_updates: true,
+      allowed_updates: updates,
+      drop_pending_updates: info.url !== url,
     });
   }
   for (const l of ["fa", "en"] as const) {
@@ -120,7 +122,7 @@ function accountUrl(l: Locale) {
 }
 
 /** Plain text (escaped here) with an optional link button. */
-async function reply(chatId: string, text: string, button?: { text: string; url: string }) {
+export async function reply(chatId: string, text: string, button?: { text: string; url: string }) {
   const url = button && new URL(button.url);
   const usable = url && url.protocol === "https:" && url.hostname.includes(".");
   await telegramApi("sendMessage", {

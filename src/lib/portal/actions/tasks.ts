@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { assignableUsers, requireProjectManage, requireUser } from "../access";
+import { assignableUsers, isTeam, requireProjectManage, requireProjectView, requireUser } from "../access";
 import { db, schema } from "../db";
 import { PRIORITIES, TASK_STATUSES } from "../db/schema";
 import { addEvent } from "../events";
 import { dateOrNull, localeOf, oneOf, optStr, str, uuid, type FormState } from "../form";
-import { notifyAssigned, notifyTaskStatus } from "../notify";
+import { notifyAssigned, notifyTaskReview, notifyTaskStatus } from "../notify";
 import { richTextFrom } from "../richtext";
 import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
 
@@ -127,4 +127,74 @@ export async function updateTaskDetails(form: FormData) {
     })
     .where(eq(schema.task.id, task.id));
   refresh();
+}
+
+/* ----------------------- client review of a tested task ----------------------- */
+
+/** The task when the signed-in client may review it: their project, and ready for test. */
+async function reviewable(form: FormData) {
+  const locale = localeOf(form);
+  const user = await requireUser(locale);
+  const [task] = await db.select().from(schema.task).where(eq(schema.task.id, uuid(form, "taskId")));
+  if (!task) return null;
+  await requireProjectView(user, task.projectId);
+  if (isTeam(user) || task.status !== "ready_for_test") return null;
+  const [project] = await db.select().from(schema.project).where(eq(schema.project.id, task.projectId));
+  return { user, task, project };
+}
+
+/** "Done": the client accepts the work and the task is completed. */
+export async function approveTask(form: FormData) {
+  const ctx = await reviewable(form);
+  if (!ctx) return;
+  const { user, task, project } = ctx;
+  await db
+    .update(schema.task)
+    .set({ status: "done", completedAt: new Date(), updatedAt: new Date() })
+    .where(eq(schema.task.id, task.id));
+  await addEvent({
+    projectId: task.projectId,
+    taskId: task.id,
+    actorId: user.id,
+    kind: "approved",
+    meta: { from: task.status, to: "done" },
+  });
+  await notifyTaskReview(task, project, user, true, null);
+  refresh();
+}
+
+/** "Needs changes": the client says what to fix (rich text and files) and the task goes back to in progress. */
+export async function requestTaskChanges(_prev: FormState, form: FormData): Promise<FormState> {
+  const ctx = await reviewable(form);
+  if (!ctx) return { error: "generic" };
+  const { user, task, project } = ctx;
+  const changes = richTextFrom(form, "changes");
+  if (!changes) return { error: "changes_required" };
+
+  let fileCount = 0;
+  try {
+    const files = filesFrom(form, "files");
+    checkFiles(files);
+    await db
+      .update(schema.task)
+      .set({ status: "in_progress", completedAt: null, updatedAt: new Date() })
+      .where(eq(schema.task.id, task.id));
+    const ev = await addEvent({
+      projectId: task.projectId,
+      taskId: task.id,
+      actorId: user.id,
+      kind: "changes_requested",
+      body: changes,
+      meta: { from: task.status, to: "in_progress" },
+    });
+    fileCount = (await saveFiles(files, { projectId: task.projectId, taskId: task.id, eventId: ev.id, uploadedById: user.id }))
+      .length;
+  } catch (err) {
+    if (err instanceof UploadError) return { error: err.code };
+    console.error("[portal] requestTaskChanges failed:", err);
+    return { error: "generic" };
+  }
+  await notifyTaskReview(task, project, user, false, changes, fileCount);
+  refresh();
+  return { ok: "sent" };
 }

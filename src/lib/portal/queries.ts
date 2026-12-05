@@ -38,18 +38,18 @@ export async function projectsFor(user: User) {
   const brandIds = [...new Set(projects.map((p) => p.brandId).filter((b): b is string => Boolean(b)))];
   const brands = brandIds.length
     ? await db
-        .select({ id: schema.brand.id, name: schema.brand.name })
+        .select({ id: schema.brand.id, name: schema.brand.name, logoKey: schema.brand.logoKey, updatedAt: schema.brand.updatedAt })
         .from(schema.brand)
         .where(inArray(schema.brand.id, brandIds))
     : [];
 
   const rc = new Map(reqCounts.map((r) => [r.projectId, r.n]));
   const tc = new Map(taskCounts.map((r) => [r.projectId, r.n]));
-  const bn = new Map(brands.map((b) => [b.id, b.name]));
+  const bn = new Map(brands.map((b) => [b.id, b]));
   return projects.map((p) => ({
     ...p,
-    brandName: p.brandId ? (bn.get(p.brandId) ?? null) : null,
-    icon: projectIconUrl(p),
+    brandName: p.brandId ? (bn.get(p.brandId)?.name ?? null) : null,
+    icon: projectIconUrl(p, p.brandId ? bn.get(p.brandId) : null),
     openRequests: rc.get(p.id) ?? 0,
     activeTasks: tc.get(p.id) ?? 0,
   }));
@@ -114,11 +114,12 @@ export async function dashboardFor(user: User) {
   const scope = (col: Parameters<typeof inArray>[0]) => inProjects(col, ids);
 
   if (user.role === "client") {
-    const [waiting, recentTasks] = await Promise.all([
+    const [waiting, toTest, recentTasks] = await Promise.all([
       listRequests(and(scope(schema.request.projectId), eq(schema.request.status, "needs_info")), 20),
+      listTasks(and(scope(schema.task.projectId), eq(schema.task.status, "ready_for_test")), 20),
       listTasks(scope(schema.task.projectId), 8),
     ]);
-    return { waiting, recentTasks, review: [], myRequests: [], myTasks: [] };
+    return { waiting, toTest, recentTasks, review: [], myRequests: [], myTasks: [] };
   }
 
   // Staff see unassigned work and work assigned to them; admins see everything open.
@@ -141,7 +142,7 @@ export async function dashboardFor(user: User) {
       50,
     ),
   ]);
-  return { waiting: [], recentTasks: [], review, myRequests, myTasks };
+  return { waiting: [], toTest: [], recentTasks: [], review, myRequests, myTasks };
 }
 
 /* ------------------------------ detail ------------------------------ */
@@ -239,8 +240,17 @@ export async function projectMembers(projectId: string) {
 /* ------------------------------ brands ------------------------------ */
 
 /** Logo URL with a version so a replaced logo isn't served from cache. */
-export function projectIconUrl(p: { id: string; iconKey: string | null; updatedAt: Date }) {
-  return p.iconKey ? `/api/portal/projects/${p.id}/icon?v=${p.updatedAt.getTime()}` : null;
+/**
+ * The project's icon, or its brand's logo when it has none (the icon route
+ * serves that too). Pass `brand` to get the fallback.
+ */
+export function projectIconUrl(
+  p: { id: string; iconKey: string | null; updatedAt: Date },
+  brand?: { logoKey: string | null; updatedAt: Date } | null,
+) {
+  if (p.iconKey) return `/api/portal/projects/${p.id}/icon?v=${p.updatedAt.getTime()}`;
+  if (brand?.logoKey) return `/api/portal/projects/${p.id}/icon?v=b${brand.updatedAt.getTime()}`;
+  return null;
 }
 
 export function logoUrl(b: { id: string; logoKey: string | null; updatedAt: Date }) {
@@ -299,7 +309,7 @@ export async function brandDetail(brandId: string) {
     brand: { ...brand, logo: logoUrl(brand) },
     projects: projects.map((p) => ({
       ...p,
-      icon: projectIconUrl(p),
+      icon: projectIconUrl(p, brand),
       clients: members.filter((m) => m.projectId === p.id && m.role === "client"),
       team: members.filter((m) => m.projectId === p.id && m.role !== "client"),
     })),

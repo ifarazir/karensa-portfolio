@@ -36,6 +36,13 @@
       "when": 1796462882866,
       "tag": "0004_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796463804081,
+      "tag": "0005_telegram_login",
+      "breakpoints": true
     }
   ]
 }
