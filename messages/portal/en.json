@@ -12,7 +12,8 @@
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
     "language": "فارسی",
-    "account": "Account"
+    "account": "Account",
+    "brands": "Brands"
   },
   "auth": {
     "loginTitle": "Sign in to the client portal",
@@ -183,7 +184,9 @@
     "inviteLead": "They get an email with a link that works for one week.",
     "viewList": "List",
     "viewBoard": "Board",
-    "view": "View"
+    "view": "View",
+    "brand": "Brand",
+    "brandHint": "Link the project to one of the brands."
   },
   "request": {
     "newTitle": "New request",
@@ -375,5 +378,52 @@
     "over": "Task {task} is over the “{status}” column.",
     "dropped": "Task {task} was dropped in “{status}”.",
     "cancelled": "Moving task {task} was cancelled."
+  },
+  "brand": {
+    "title": "Brands",
+    "lead": "Client companies working with Karensa, and their projects.",
+    "new": "New brand",
+    "createLead": "Add the company's details. You can link projects to it now or later.",
+    "create": "Create brand",
+    "edit": "Edit",
+    "editTitle": "Edit brand",
+    "save": "Save",
+    "name": "Brand name",
+    "legalName": "Legal company name",
+    "phone": "Phone",
+    "email": "Email",
+    "website": "Website",
+    "address": "Address",
+    "notes": "Internal notes",
+    "notesHint": "Only the Karensa team sees this.",
+    "logo": "Logo",
+    "logoHint": "PNG, JPG or WebP, up to 2 MB",
+    "chooseLogo": "Choose logo",
+    "removeLogo": "Remove current logo",
+    "none": "No brand",
+    "noBrands": "No brands yet",
+    "noBrandsLead": "Create a brand for each client company to see its projects together.",
+    "projects": "Projects",
+    "activeProjects": "Active projects",
+    "contact": "Contact details",
+    "noContact": "No contact details yet.",
+    "noNotes": "No notes yet.",
+    "noProjects": "No projects are linked to this brand yet.",
+    "clientReps": "Client representatives",
+    "teamReps": "Karensa team",
+    "noReps": "No one added yet",
+    "newProject": "New project",
+    "delete": "Delete brand",
+    "deleteConfirm": "Delete the brand “{name}”?",
+    "deleteLead": "Its projects are kept; they're only unlinked from the brand.",
+    "saved": "Brand saved.",
+    "internalOnly": "Team only",
+    "errors": {
+      "name_required": "Enter the brand name.",
+      "logo_type": "The logo must be PNG, JPG, WebP, GIF or AVIF.",
+      "logo_large": "The logo is larger than 2 MB.",
+      "not_found": "This brand wasn't found.",
+      "generic": "Couldn't save. Please try again."
+    }
   }
 }

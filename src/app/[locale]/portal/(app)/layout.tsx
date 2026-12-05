@@ -37,6 +37,7 @@ export default async function AppLayout({
             projects: t("nav.projects"),
             admin: t("nav.admin"),
             allProjects: t("nav.allProjects"),
+            brands: t("nav.brands"),
             users: t("nav.users"),
             account: t("nav.account"),
             lightMode: t("nav.lightMode"),

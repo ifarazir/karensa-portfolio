@@ -84,3 +84,31 @@ export async function removeStored(storageKey: string) {
   }
 }
 
+
+/* ------------------------------ brand logos ------------------------------ */
+
+const LOGO_TYPES: Record<string, string> = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "image/avif": ".avif",
+};
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+export class LogoError extends Error {
+  constructor(public code: "logo_type" | "logo_large") {
+    super(code);
+  }
+}
+
+/** Raster images only (no SVG, which can carry script), up to 2 MB. */
+export async function saveLogo(file: File) {
+  const ext = LOGO_TYPES[file.type];
+  if (!ext) throw new LogoError("logo_type");
+  if (file.size > LOGO_MAX_BYTES) throw new LogoError("logo_large");
+  await mkdir(path.join(uploadDir(), "brands"), { recursive: true });
+  const key = `brands/${randomUUID()}${ext}`;
+  await writeFile(path.join(uploadDir(), key), Buffer.from(await file.arrayBuffer()));
+  return { key, type: file.type };
+}

@@ -139,8 +139,30 @@ export type Question = {
 /** Answer per question id: text, chosen option(s), "yes"/"no", or attachment ids. */
 export type Answers = Record<string, string | string[]>;
 
+/**
+ * A client company (e.g. one employer with several projects). Brands group
+ * projects for the Karensa team; client representatives still see only the
+ * projects they are members of. `notes` is internal to the team.
+ */
+export const brand = pgTable("brand", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  legalName: text("legal_name"),
+  phone: text("phone"),
+  email: text("email"),
+  website: text("website"),
+  address: text("address"),
+  notes: text("notes"),
+  /** Logo file under UPLOAD_DIR, served by /api/portal/brands/[id]/logo. */
+  logoKey: text("logo_key"),
+  logoType: text("logo_type"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const project = pgTable("project", {
   id: uuid("id").primaryKey().defaultRandom(),
+  brandId: uuid("brand_id").references(() => brand.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   description: text("description"),
   status: text("status").$type<ProjectStatus>().notNull().default("active"),
@@ -373,3 +395,4 @@ export type Task = typeof task.$inferSelect;
 export type Event = typeof event.$inferSelect;
 export type Attachment = typeof attachment.$inferSelect;
 export type Invitation = typeof invitation.$inferSelect;
+export type Brand = typeof brand.$inferSelect;

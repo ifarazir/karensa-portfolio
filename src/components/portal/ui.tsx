@@ -205,3 +205,33 @@ export function initials(name: string) {
   if (!/^[A-Za-z]/.test(parts[0])) return parts[0][0];
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
+
+/** A brand's logo, or its initial on a tile when there is no logo. */
+export function BrandMark({
+  name,
+  logo,
+  className,
+}: {
+  name: string;
+  logo: string | null;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-sm font-semibold text-muted-foreground",
+        logo && "bg-white",
+        className,
+      )}
+      aria-hidden
+    >
+      {logo ? (
+        // Served from an authenticated route, so it skips next/image optimisation.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo} alt="" className="size-full object-contain p-1" />
+      ) : (
+        initials(name)
+      )}
+    </span>
+  );
+}

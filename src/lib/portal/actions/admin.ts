@@ -9,6 +9,7 @@ import { db, schema } from "../db";
 import { PROJECT_STATUSES, USER_ROLES } from "../db/schema";
 import { localeOf, oneOf, optStr, str, uuid, UUID_RE, type FormState } from "../form";
 import { notifyAddedToProject, notifyInvite } from "../notify";
+import { filesFrom, LogoError, removeStored, saveLogo } from "../storage";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVITE_DAYS = 7;
@@ -26,7 +27,7 @@ export async function createProject(form: FormData) {
   if (!name) return;
   const [p] = await db
     .insert(schema.project)
-    .values({ name, description: optStr(form, "description", 1000) })
+    .values({ name, description: optStr(form, "description", 1000), brandId: await brandIdOf(form) })
     .returning();
   refresh();
   redirect(`/${locale}/portal/projects/${p.id}?tab=members`);
@@ -44,10 +45,103 @@ export async function updateProject(form: FormData) {
       name,
       description: optStr(form, "description", 1000),
       status: oneOf(str(form, "status"), PROJECT_STATUSES, "active"),
+      brandId: await brandIdOf(form),
       updatedAt: new Date(),
     })
     .where(eq(schema.project.id, id));
   refresh();
+}
+
+/** The form's brandId if it names an existing brand, else null ("no brand"). */
+async function brandIdOf(form: FormData): Promise<string | null> {
+  const id = str(form, "brandId", 64);
+  if (!UUID_RE.test(id)) return null;
+  const [b] = await db.select({ id: schema.brand.id }).from(schema.brand).where(eq(schema.brand.id, id));
+  return b?.id ?? null;
+}
+
+/* ----------------------------- brands ----------------------------- */
+
+function website(value: string | null) {
+  if (!value) return null;
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+function brandFields(form: FormData) {
+  const email = optStr(form, "email", 200);
+  return {
+    name: str(form, "name", 120),
+    legalName: optStr(form, "legalName", 200),
+    phone: optStr(form, "phone", 60),
+    email: email && EMAIL_RE.test(email) ? email.toLowerCase() : null,
+    website: website(optStr(form, "website", 300)),
+    address: optStr(form, "address", 500),
+    notes: optStr(form, "notes", 5000),
+  };
+}
+
+export async function createBrand(_prev: FormState, form: FormData): Promise<FormState> {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const fields = brandFields(form);
+  if (!fields.name) return { error: "name_required" };
+  let logo: { key: string; type: string } | null = null;
+  const [file] = filesFrom(form, "logo");
+  try {
+    if (file) logo = await saveLogo(file);
+  } catch (e) {
+    if (e instanceof LogoError) return { error: e.code };
+    throw e;
+  }
+  const [b] = await db
+    .insert(schema.brand)
+    .values({ ...fields, logoKey: logo?.key ?? null, logoType: logo?.type ?? null })
+    .returning();
+  refresh();
+  redirect(`/${locale}/portal/admin/brands/${b.id}`);
+}
+
+export async function updateBrand(_prev: FormState, form: FormData): Promise<FormState> {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const id = uuid(form, "brandId");
+  const fields = brandFields(form);
+  if (!fields.name) return { error: "name_required" };
+  const [current] = await db.select().from(schema.brand).where(eq(schema.brand.id, id));
+  if (!current) return { error: "not_found" };
+
+  let logo: { logoKey: string | null; logoType: string | null } | undefined;
+  const [file] = filesFrom(form, "logo");
+  try {
+    if (file) {
+      const saved = await saveLogo(file);
+      logo = { logoKey: saved.key, logoType: saved.type };
+    } else if (form.get("removeLogo") === "on") {
+      logo = { logoKey: null, logoType: null };
+    }
+  } catch (e) {
+    if (e instanceof LogoError) return { error: e.code };
+    throw e;
+  }
+
+  await db
+    .update(schema.brand)
+    .set({ ...fields, ...logo, updatedAt: new Date() })
+    .where(eq(schema.brand.id, id));
+  if (logo && current.logoKey) await removeStored(current.logoKey);
+  refresh();
+  return { ok: "saved" };
+}
+
+/** Deletes the brand only; its projects stay and lose the link. */
+export async function deleteBrand(form: FormData) {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const id = uuid(form, "brandId");
+  const [b] = await db.delete(schema.brand).where(eq(schema.brand.id, id)).returning();
+  if (b?.logoKey) await removeStored(b.logoKey);
+  refresh();
+  redirect(`/${locale}/portal/admin/brands`);
 }
 
 /* ----------------------------- members ---------------------------- */

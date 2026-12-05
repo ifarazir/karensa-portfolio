@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Building2,
   ChevronsUpDown,
   ExternalLink,
   Folder,
@@ -47,6 +48,7 @@ export type SidebarLabels = {
   projects: string;
   admin: string;
   allProjects: string;
+  brands: string;
   users: string;
   account: string;
   lightMode: string;
@@ -150,6 +152,14 @@ export default function AppSidebar({ locale, user, isAdmin, projects, labels }: 
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip={labels.brands} isActive={isActive(`${base}/admin/brands`)}>
+                  <Link href={`${base}/admin/brands`} onClick={close}>
+                    <Building2 />
+                    <span>{labels.brands}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip={labels.users} isActive={isActive(`${base}/admin/users`)}>
                   <Link href={`${base}/admin/users`} onClick={close}>
                     <Users />
@@ -187,7 +197,7 @@ function NavUser({ locale, user, labels }: Pick<Props, "locale" | "user" | "labe
   const who = (
     <div className="grid flex-1 text-start text-sm leading-tight">
       <span className="truncate font-semibold">{user.name}</span>
-      <span className="truncate text-xs text-muted-foreground" dir="ltr">{user.email}</span>
+      <span className="truncate rtl:text-end text-xs text-muted-foreground" dir="ltr">{user.email}</span>
     </div>
   );
 

@@ -9,7 +9,7 @@ import { RequestRows, TaskRows } from "@/components/portal/Rows";
 import TaskBoard, { type BoardTask } from "@/components/portal/TaskBoard";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
-import { Badge, Empty, Field, initials, PageHeader } from "@/components/portal/ui";
+import { Badge, BrandMark, Empty, Field, initials, PageHeader } from "@/components/portal/ui";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +23,7 @@ import { db, schema } from "@/lib/portal/db";
 import { PRIORITIES, PROJECT_STATUSES, TASK_STATUSES } from "@/lib/portal/db/schema";
 import { fmtDate, fmtNum } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
-import { listRequests, listTasks, projectMembers } from "@/lib/portal/queries";
+import { brandOptions, listRequests, listTasks, logoUrl, projectMembers } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
 const TABS = ["requests", "tasks", "members", "settings"] as const;
@@ -54,6 +54,11 @@ export default async function ProjectPage({
   const team = isTeam(user);
   const base = `/${locale}/portal/projects/${projectId}`;
 
+  const [brand] = project.brandId
+    ? await db.select().from(schema.brand).where(eq(schema.brand.id, project.brandId))
+    : [];
+  const brands = admin && tab === "settings" ? await brandOptions() : [];
+
   const crumbs = admin
     ? [{ label: t("nav.allProjects"), href: `/${locale}/portal/admin/projects` }, { label: project.name }]
     : [{ label: t("nav.dashboard"), href: `/${locale}/portal` }, { label: project.name }];
@@ -62,7 +67,25 @@ export default async function ProjectPage({
     <PanelPage locale={locale} crumbs={crumbs}>
       <PageHeader
         title={project.name}
-        description={project.description}
+        description={
+          brand || project.description ? (
+            <>
+              {brand && (
+                <span className="mb-1 flex items-center gap-2 text-sm font-medium text-foreground">
+                  <BrandMark name={brand.name} logo={logoUrl(brand)} className="size-6 rounded-md text-xs" />
+                  {admin ? (
+                    <Link href={`/${locale}/portal/admin/brands/${brand.id}`} className="hover:underline" dir="auto">
+                      {brand.name}
+                    </Link>
+                  ) : (
+                    <span dir="auto">{brand.name}</span>
+                  )}
+                </span>
+              )}
+              {project.description}
+            </>
+          ) : undefined
+        }
         badges={
           project.status !== "active" ? (
             <Badge tone={project.status === "paused" ? "amber" : "muted"}>{t(`projectStatus.${project.status}`)}</Badge>
@@ -118,7 +141,14 @@ export default async function ProjectPage({
             <CardTitle className="text-base">{t("project.settings")}</CardTitle>
             <CardDescription>{t("project.settingsLead")}</CardDescription>
           </CardHeader>
-          <ActionForm action={updateProject} plain successText={t("project.settingsSaved")} errorClassName="mx-6 mb-6 w-auto">
+          {/* Keyed on updatedAt: React resets a form after its action, so remount it from the saved values. */}
+          <ActionForm
+            key={project.updatedAt.getTime()}
+            action={updateProject}
+            plain
+            successText={t("project.settingsSaved")}
+            errorClassName="mx-6 mb-6 w-auto"
+          >
             <CardContent className="grid gap-4">
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="projectId" value={projectId} />
@@ -127,6 +157,14 @@ export default async function ProjectPage({
               </Field>
               <Field label={t("project.description")} htmlFor="ps-description">
                 <Textarea id="ps-description" name="description" rows={3} maxLength={1000} defaultValue={project.description ?? ""} />
+              </Field>
+              <Field label={t("project.brand")} htmlFor="ps-brand" hint={t("project.brandHint")} className="sm:max-w-xs">
+                <NativeSelect id="ps-brand" name="brandId" defaultValue={project.brandId ?? ""}>
+                  <option value="">{t("brand.none")}</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </NativeSelect>
               </Field>
               <Field label={t("project.status")} htmlFor="ps-status" className="sm:max-w-xs">
                 <NativeSelect id="ps-status" name="status" defaultValue={project.status}>
@@ -336,7 +374,7 @@ async function MembersTab({ projectId, locale, admin }: { projectId: string; loc
                     <span className="truncate text-sm font-medium">{m.name}</span>
                     {!m.active && <Badge tone="red">{t("users.inactive")}</Badge>}
                   </div>
-                  {admin && <div className="truncate text-xs text-muted-foreground" dir="ltr">{m.email}</div>}
+                  {admin && <div className="truncate rtl:text-end text-xs text-muted-foreground" dir="ltr">{m.email}</div>}
                 </div>
                 {admin && (
                   <ActionButton

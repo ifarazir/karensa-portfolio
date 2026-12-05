@@ -35,9 +35,23 @@ export async function projectsFor(user: User) {
     .where(and(inArray(schema.task.projectId, pids), notInArray(schema.task.status, [...CLOSED_TASK])))
     .groupBy(schema.task.projectId);
 
+  const brandIds = [...new Set(projects.map((p) => p.brandId).filter((b): b is string => Boolean(b)))];
+  const brands = brandIds.length
+    ? await db
+        .select({ id: schema.brand.id, name: schema.brand.name })
+        .from(schema.brand)
+        .where(inArray(schema.brand.id, brandIds))
+    : [];
+
   const rc = new Map(reqCounts.map((r) => [r.projectId, r.n]));
   const tc = new Map(taskCounts.map((r) => [r.projectId, r.n]));
-  return projects.map((p) => ({ ...p, openRequests: rc.get(p.id) ?? 0, activeTasks: tc.get(p.id) ?? 0 }));
+  const bn = new Map(brands.map((b) => [b.id, b.name]));
+  return projects.map((p) => ({
+    ...p,
+    brandName: p.brandId ? (bn.get(p.brandId) ?? null) : null,
+    openRequests: rc.get(p.id) ?? 0,
+    activeTasks: tc.get(p.id) ?? 0,
+  }));
 }
 
 const assignee = alias(schema.user, "assignee");
@@ -219,4 +233,69 @@ export async function projectMembers(projectId: string) {
     .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
     .where(eq(schema.projectMember.projectId, projectId))
     .orderBy(asc(schema.user.name));
+}
+
+/* ------------------------------ brands ------------------------------ */
+
+/** Logo URL with a version so a replaced logo isn't served from cache. */
+export function logoUrl(b: { id: string; logoKey: string | null; updatedAt: Date }) {
+  return b.logoKey ? `/api/portal/brands/${b.id}/logo?v=${b.updatedAt.getTime()}` : null;
+}
+
+export async function listBrands() {
+  const brands = await db.select().from(schema.brand).orderBy(asc(schema.brand.name));
+  if (brands.length === 0) return [];
+  const counts = await db
+    .select({
+      brandId: schema.project.brandId,
+      total: sql<number>`count(*)::int`,
+      active: sql<number>`count(*) filter (where ${schema.project.status} = 'active')::int`,
+    })
+    .from(schema.project)
+    .where(inArray(schema.project.brandId, brands.map((b) => b.id)))
+    .groupBy(schema.project.brandId);
+  const byBrand = new Map(counts.map((c) => [c.brandId, c]));
+  return brands.map((b) => ({
+    ...b,
+    logo: logoUrl(b),
+    projects: byBrand.get(b.id)?.total ?? 0,
+    activeProjects: byBrand.get(b.id)?.active ?? 0,
+  }));
+}
+
+/** Brand options for project forms. */
+export async function brandOptions() {
+  return db.select({ id: schema.brand.id, name: schema.brand.name }).from(schema.brand).orderBy(asc(schema.brand.name));
+}
+
+/** A brand with its projects and each project's client and team members. */
+export async function brandDetail(brandId: string) {
+  const [brand] = await db.select().from(schema.brand).where(eq(schema.brand.id, brandId));
+  if (!brand) return null;
+  const projects = await db
+    .select()
+    .from(schema.project)
+    .where(eq(schema.project.brandId, brandId))
+    .orderBy(asc(schema.project.status), desc(schema.project.updatedAt));
+  const members = projects.length
+    ? await db
+        .select({
+          projectId: schema.projectMember.projectId,
+          id: schema.user.id,
+          name: schema.user.name,
+          role: schema.user.role,
+        })
+        .from(schema.projectMember)
+        .innerJoin(schema.user, eq(schema.user.id, schema.projectMember.userId))
+        .where(inArray(schema.projectMember.projectId, projects.map((p) => p.id)))
+        .orderBy(asc(schema.user.name))
+    : [];
+  return {
+    brand: { ...brand, logo: logoUrl(brand) },
+    projects: projects.map((p) => ({
+      ...p,
+      clients: members.filter((m) => m.projectId === p.id && m.role === "client"),
+      team: members.filter((m) => m.projectId === p.id && m.role !== "client"),
+    })),
+  };
 }

@@ -142,7 +142,7 @@ export default async function AdminUsers({ params }: { params: Promise<{ locale:
                                 <span className="truncate font-medium">{u.name}</span>
                                 {own && <span className="text-xs text-muted-foreground">({t("common.you")})</span>}
                               </div>
-                              <div className="truncate text-xs text-muted-foreground" dir="ltr">{u.email}</div>
+                              <div className="truncate rtl:text-end text-xs text-muted-foreground" dir="ltr">{u.email}</div>
                               <div className="mt-1 md:hidden">
                                 <span className="text-xs text-muted-foreground">{t(`role.${u.role}`)}</span>
                               </div>
@@ -214,7 +214,7 @@ export default async function AdminUsers({ params }: { params: Promise<{ locale:
                     return (
                       <TableRow key={inv.id}>
                         <TableCell className="w-full max-w-0 ps-4">
-                          <div className="truncate font-medium" dir="ltr">{inv.email}</div>
+                          <div className="truncate rtl:text-end font-medium" dir="ltr">{inv.email}</div>
                           {inv.name && <div className="truncate text-xs text-muted-foreground">{inv.name}</div>}
                         </TableCell>
                         <TableCell className="hidden whitespace-nowrap md:table-cell">
