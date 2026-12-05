@@ -2,13 +2,23 @@ import "server-only";
 import { createTranslator } from "next-intl";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "./db";
-import { escapeHtml, sendEmail, siteUrl } from "./email";
+import { sendEmail, siteUrl } from "./email";
 import fa from "../../../messages/portal/fa.json";
 import en from "../../../messages/portal/en.json";
 import type { Locale } from "./access";
-import type { Project, TaskStatus, User } from "./db/schema";
+import type { Answers, Priority, Project, Question, Request, TaskStatus, User } from "./db/schema";
+import { fmtDate, fmtNum } from "./format";
+import { richTextToPlain } from "./richtext";
+import { sendTelegramCard, teamChatId, type TelegramCard, type Tone } from "./telegram";
 
-type Recipient = Pick<User, "id" | "email" | "name" | "locale">;
+/**
+ * Every notification goes out by email and, for people who linked Telegram
+ * (account page), as a card in their private chat with the bot, in their own
+ * language. A few events also post to the team's chat (TELEGRAM_CHAT_ID).
+ */
+
+type Recipient = Pick<User, "id" | "email" | "name" | "locale" | "telegramChatId">;
+type T = ReturnType<typeof tr>;
 
 function tr(locale: Locale) {
   return createTranslator({ locale, messages: { portal: locale === "en" ? en : fa }, namespace: "portal" });
@@ -19,6 +29,7 @@ const recipientCols = {
   email: schema.user.email,
   name: schema.user.name,
   locale: schema.user.locale,
+  telegramChatId: schema.user.telegramChatId,
 };
 
 async function clientRecipients(projectId: string): Promise<Recipient[]> {
@@ -62,6 +73,14 @@ async function teamRecipients(projectId: string, assigneeId?: string | null): Pr
     .where(and(eq(schema.user.role, "admin"), eq(schema.user.active, true)));
 }
 
+async function recipientById(id: string) {
+  const [r] = await db
+    .select(recipientCols)
+    .from(schema.user)
+    .where(and(eq(schema.user.id, id), eq(schema.user.active, true)));
+  return r ?? null;
+}
+
 function except(list: Recipient[], actorId?: string) {
   const seen = new Set<string>();
   return list.filter((r) => {
@@ -71,23 +90,98 @@ function except(list: Recipient[], actorId?: string) {
   });
 }
 
-async function telegram(text: string) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
-    });
-  } catch (err) {
-    console.error("[portal] telegram failed:", err);
-  }
-}
-
 const requestUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/requests/${id}`);
 const taskUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/tasks/${id}`);
+const projectUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/projects/${id}`);
+
+/**
+ * Sends each recipient their email and, if linked, their Telegram card.
+ * `team` also posts the card (in Persian) to the team chat; a recipient whose
+ * own chat is the team chat then isn't sent it twice.
+ */
+async function deliver(
+  list: Recipient[],
+  email: ((r: Recipient, l: Locale, t: T) => Promise<void>) | null,
+  card: ((l: Locale, t: T) => TelegramCard) | null,
+  opts: { team?: boolean } = {},
+) {
+  const team = opts.team ? teamChatId() : null;
+  await Promise.all(
+    list.map(async (r) => {
+      const l = r.locale as Locale;
+      const t = tr(l);
+      await Promise.all([
+        email?.(r, l, t),
+        card && r.telegramChatId && r.telegramChatId !== team
+          ? sendTelegramCard(card(l, t), r.telegramChatId)
+          : undefined,
+      ]);
+    }),
+  );
+  if (card && team) await sendTelegramCard(card("fa", tr("fa")), team);
+}
+
+/* --------------------------- card pieces --------------------------- */
+
+const PRIORITY_TONE: Record<Priority, Tone> = { low: "neutral", normal: "neutral", high: "warn", urgent: "danger" };
+const TASK_TONE: Record<TaskStatus, Tone> = {
+  todo: "neutral",
+  in_progress: "info",
+  ready_for_test: "warn",
+  done: "success",
+  on_hold: "danger",
+};
+
+type Item = { kind: "request" | "task"; id: string; title: string; number?: number };
+
+async function projectContext(project: Project) {
+  if (!project.brandId) return [project.name];
+  const [b] = await db
+    .select({ name: schema.brand.name })
+    .from(schema.brand)
+    .where(eq(schema.brand.id, project.brandId));
+  return b ? [b.name, project.name] : [project.name];
+}
+
+const now = (l: Locale, t: T) => ({ icon: "🕘", label: t("telegram.time"), value: fmtDate(new Date(), l, true) });
+const person = (t: T, key: "createdBy" | "answeredBy" | "sender" | "by", name: string) => ({
+  icon: "👤",
+  label: t(`telegram.${key}`),
+  value: name,
+});
+const files = (l: Locale, t: T, n: number) => (n ? [{ text: `📎 ${t("telegram.files", { n: fmtNum(n, l) })}` }] : []);
+
+/** The parts every item card shares: where, what, links. */
+function itemCard(
+  l: Locale,
+  t: T,
+  context: string[],
+  project: Project,
+  item: Item,
+  rest: Pick<TelegramCard, "emoji" | "kicker" | "accent" | "chips" | "facts" | "section">,
+): TelegramCard {
+  const url = item.kind === "request" ? requestUrl(l, item.id) : taskUrl(l, item.id);
+  return {
+    locale: l,
+    context,
+    title: item.title,
+    reference: item.number ? `${item.kind === "request" ? "R" : "T"}-${fmtNum(item.number, l)}` : undefined,
+    url,
+    buttons: [
+      { text: `🔗 ${t(item.kind === "request" ? "telegram.openRequest" : "telegram.openTask")}`, url },
+      { text: `📁 ${t("telegram.openProject")}`, url: projectUrl(l, project.id) },
+    ],
+    labels: { more: t("telegram.more"), less: t("telegram.less"), copy: t("telegram.copy"), copied: t("telegram.copied") },
+    ...rest,
+  };
+}
+
+function answerText(l: Locale, t: T, q: Question, value: string | string[] | undefined) {
+  if (value === undefined || (Array.isArray(value) && value.length === 0)) return `— ${t("telegram.noAnswer")}`;
+  if (q.kind === "file") return `📎 ${t("telegram.files", { n: fmtNum(Array.isArray(value) ? value.length : 1, l) })}`;
+  if (q.kind === "yesno") return value === "yes" ? t("common.yes") : t("common.no");
+  return Array.isArray(value) ? value.join(l === "fa" ? "، " : ", ") : value;
+}
 
 /* ------------------------------------------------------------------ */
 
@@ -107,73 +201,146 @@ export async function notifyInvite(opts: {
   });
 }
 
-export async function notifyAddedToProject(u: Recipient, project: Project) {
-  const l = u.locale as Locale;
-  const t = tr(l);
-  await sendEmail(u.email, t("email.addedSubject", { project: project.name }), {
-    locale: l,
-    heading: project.name,
-    paragraphs: [t("email.addedBody", { project: project.name })],
-    cta: { label: t("email.openPortal"), url: siteUrl(`/${l}/portal/projects/${project.id}`) },
-  });
+export async function notifyAddedToProject(u: Pick<User, "id">, project: Project) {
+  const r = await recipientById(u.id);
+  if (!r) return;
+  const context = await projectContext(project);
+  await deliver(
+    [r],
+    (r, l, t) =>
+      sendEmail(r.email, t("email.addedSubject", { project: project.name }), {
+        locale: l,
+        heading: project.name,
+        paragraphs: [t("email.addedBody", { project: project.name })],
+        cta: { label: t("email.openPortal"), url: projectUrl(l, project.id) },
+      }),
+    (l, t) => ({
+      locale: l,
+      emoji: "📁",
+      kicker: t("telegram.addedToProject"),
+      accent: "#0ea5e9",
+      context: context.slice(0, -1),
+      title: project.name,
+      chips: [],
+      facts: [now(l, t)],
+      url: projectUrl(l, project.id),
+      buttons: [{ text: `📁 ${t("telegram.openProject")}`, url: projectUrl(l, project.id) }],
+      labels: { more: t("telegram.more"), less: t("telegram.less"), copy: t("telegram.copy"), copied: t("telegram.copied") },
+    }),
+  );
 }
 
-type ReqInfo = { id: string; title: string; projectId: string; assigneeId: string | null };
+type ReqInfo = { id: string; title: string; projectId: string; assigneeId: string | null; number?: number };
 
-export async function notifyNewRequest(req: ReqInfo, project: Project, actor: User) {
+const reqItem = (req: ReqInfo): Item => ({ kind: "request", id: req.id, title: req.title, number: req.number });
+
+export async function notifyNewRequest(req: Request, project: Project, actor: User, fileCount = 0) {
   const list = except(await teamRecipients(project.id, req.assigneeId), actor.id);
-  await Promise.all(
-    list.map((r) => {
-      const l = r.locale as Locale;
-      const t = tr(l);
-      return sendEmail(r.email, t("email.newRequestSubject", { project: project.name, title: req.title }), {
+  const context = await projectContext(project);
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(r.email, t("email.newRequestSubject", { project: project.name, title: req.title }), {
         locale: l,
         heading: req.title,
         paragraphs: [t("email.newRequestBody", { name: actor.name, project: project.name, title: req.title })],
         cta: { label: t("email.viewRequest"), url: requestUrl(l, req.id) },
-      });
-    }),
-  );
-  await telegram(
-    `<b>📝 New request · ${escapeHtml(project.name)}</b>\n${escapeHtml(req.title)}\n` +
-      `by ${escapeHtml(actor.name)}\n${requestUrl("fa", req.id)}`,
+      }),
+    (l, t) =>
+      itemCard(l, t, context, project, reqItem(req), {
+        emoji: "📝",
+        kicker: t("telegram.newRequest"),
+        accent: "#3b82f6",
+        chips: [
+          { text: t(`requestType.${req.type}`), tone: "info" },
+          { text: `${t("telegram.priority")}: ${t(`priority.${req.priority}`)}`, tone: PRIORITY_TONE[req.priority] },
+          ...files(l, t, fileCount),
+        ],
+        facts: [person(t, "createdBy", actor.name), { ...now(l, t), value: fmtDate(req.createdAt, l, true) }],
+        section: { icon: "📄", label: t("telegram.description"), text: richTextToPlain(req.description) },
+      }),
+    { team: true },
   );
 }
 
-export async function notifyRoundSent(req: ReqInfo, project: Project, actor: User, message: string | null) {
+export async function notifyRoundSent(
+  req: ReqInfo,
+  project: Project,
+  actor: User,
+  message: string | null,
+  round: { position: number; questions: Question[] },
+) {
   const list = except(await clientRecipients(project.id), actor.id);
-  await Promise.all(
-    list.map((r) => {
-      const l = r.locale as Locale;
-      const t = tr(l);
-      return sendEmail(r.email, t("email.roundSubject", { title: req.title }), {
+  const context = await projectContext(project);
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(r.email, t("email.roundSubject", { title: req.title }), {
         locale: l,
         heading: req.title,
         paragraphs: [t("email.roundBody", { title: req.title, project: project.name })],
         quote: message,
         cta: { label: t("email.roundCta"), url: requestUrl(l, req.id) },
-      });
-    }),
+      }),
+    (l, t) =>
+      itemCard(l, t, context, project, reqItem(req), {
+        emoji: "❓",
+        kicker: t("telegram.roundSent"),
+        accent: "#f59e0b",
+        chips: [
+          { text: t("telegram.round", { n: fmtNum(round.position, l) }), tone: "warn" },
+          { text: t("telegram.questionCount", { n: fmtNum(round.questions.length, l) }) },
+        ],
+        facts: [person(t, "sender", actor.name), now(l, t)],
+        section: {
+          icon: "📋",
+          label: t("telegram.questions"),
+          text: [message, round.questions.map((q) => `• ${q.label}`).join("\n")].filter(Boolean).join("\n\n"),
+        },
+      }),
   );
 }
 
-export async function notifyRoundAnswered(req: ReqInfo, project: Project, actor: User) {
+export async function notifyRoundAnswered(
+  req: Request,
+  project: Project,
+  actor: User,
+  round: { position: number; questions: Question[]; answers: Answers },
+) {
   const list = except(await teamRecipients(project.id, req.assigneeId), actor.id);
-  await Promise.all(
-    list.map((r) => {
-      const l = r.locale as Locale;
-      const t = tr(l);
-      return sendEmail(r.email, t("email.answeredSubject", { title: req.title }), {
+  const context = await projectContext(project);
+  const answered = round.questions.filter((q) => round.answers[q.id] !== undefined).length;
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(r.email, t("email.answeredSubject", { title: req.title }), {
         locale: l,
         heading: req.title,
         paragraphs: [t("email.answeredBody", { name: actor.name, title: req.title, project: project.name })],
         cta: { label: t("email.viewRequest"), url: requestUrl(l, req.id) },
+      }),
+    (l, t) => {
+      const entries = round.questions.map((q) => ({ label: q.label, value: answerText(l, t, q, round.answers[q.id]) }));
+      return itemCard(l, t, context, project, reqItem(req), {
+        emoji: "✅",
+        kicker: t("telegram.answered"),
+        accent: "#16a34a",
+        chips: [
+          { text: t("telegram.round", { n: fmtNum(round.position, l) }), tone: "success" },
+          {
+            text: t("telegram.answeredCount", { n: fmtNum(answered, l), total: fmtNum(round.questions.length, l) }),
+          },
+        ],
+        facts: [person(t, "answeredBy", actor.name), now(l, t)],
+        section: {
+          icon: "📋",
+          label: t("telegram.answers"),
+          text: entries.map((x) => `• ${x.label}\n${x.value}`).join("\n\n"),
+          entries,
+        },
       });
-    }),
-  );
-  await telegram(
-    `<b>✅ Answers received · ${escapeHtml(project.name)}</b>\n${escapeHtml(req.title)}\n` +
-      `by ${escapeHtml(actor.name)}\n${requestUrl("fa", req.id)}`,
+    },
+    { team: true },
   );
 }
 
@@ -185,12 +352,12 @@ export async function notifyRequestDecision(
   opts: { taskId?: string; note?: string | null },
 ) {
   const list = except(await clientRecipients(project.id), actor.id);
-  await Promise.all(
-    list.map((r) => {
-      const l = r.locale as Locale;
-      const t = tr(l);
-      const converted = decision === "converted";
-      return sendEmail(
+  const context = await projectContext(project);
+  const converted = decision === "converted";
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(
         r.email,
         t(converted ? "email.convertedSubject" : "email.rejectedSubject", { title: req.title }),
         {
@@ -205,23 +372,36 @@ export async function notifyRequestDecision(
               ? { label: t("email.viewTask"), url: taskUrl(l, opts.taskId) }
               : { label: t("email.viewRequest"), url: requestUrl(l, req.id) },
         },
-      );
-    }),
+      ),
+    (l, t) => {
+      const card = itemCard(l, t, context, project, reqItem(req), {
+        emoji: converted ? "🎯" : "⛔️",
+        kicker: t(converted ? "telegram.converted" : "telegram.rejected"),
+        accent: converted ? "#16a34a" : "#dc2626",
+        chips: [{ text: t(`requestStatus.${decision}`), tone: converted ? "success" : "danger" }],
+        facts: [person(t, "by", actor.name), now(l, t)],
+        section: opts.note ? { icon: "💬", label: t("telegram.note"), text: opts.note } : undefined,
+      });
+      if (converted && opts.taskId) {
+        card.buttons = [{ text: `🔗 ${t("telegram.openTask")}`, url: taskUrl(l, opts.taskId) }, ...card.buttons];
+      }
+      return card;
+    },
   );
 }
 
 export async function notifyTaskStatus(
-  task: { id: string; title: string },
+  task: { id: string; title: string; number?: number },
   project: Project,
   actor: User,
   status: TaskStatus,
   note: string | null,
 ) {
   const list = except(await clientRecipients(project.id), actor.id);
-  await Promise.all(
-    list.map((r) => {
-      const l = r.locale as Locale;
-      const t = tr(l);
+  const context = await projectContext(project);
+  await deliver(
+    list,
+    (r, l, t) => {
       const label = t(`taskStatus.${status}`);
       return sendEmail(r.email, t("email.taskStatusSubject", { title: task.title, status: label }), {
         locale: l,
@@ -230,62 +410,71 @@ export async function notifyTaskStatus(
         quote: note,
         cta: { label: t("email.viewTask"), url: taskUrl(l, task.id) },
       });
-    }),
+    },
+    (l, t) =>
+      itemCard(l, t, context, project, { kind: "task", ...task }, {
+        emoji: status === "done" ? "🏁" : "🔄",
+        kicker: t("telegram.taskStatus"),
+        accent: "#6366f1",
+        chips: [{ text: t(`taskStatus.${status}`), tone: TASK_TONE[status] }],
+        facts: [person(t, "by", actor.name), now(l, t)],
+        section: note ? { icon: "💬", label: t("telegram.note"), text: note } : undefined,
+      }),
   );
 }
 
-export async function notifyAssigned(
-  item: { kind: "request" | "task"; id: string; title: string },
-  project: Project,
-  actor: User,
-  assigneeId: string,
-) {
+export async function notifyAssigned(item: Item, project: Project, actor: User, assigneeId: string) {
   if (assigneeId === actor.id) return;
-  const [r] = await db
-    .select(recipientCols)
-    .from(schema.user)
-    .where(and(eq(schema.user.id, assigneeId), eq(schema.user.active, true)));
+  const r = await recipientById(assigneeId);
   if (!r) return;
-  const l = r.locale as Locale;
-  const t = tr(l);
-  await sendEmail(r.email, t("email.assignedSubject", { title: item.title }), {
-    locale: l,
-    heading: item.title,
-    paragraphs: [t("email.assignedBody", { name: actor.name, title: item.title, project: project.name })],
-    cta:
-      item.kind === "request"
-        ? { label: t("email.viewRequest"), url: requestUrl(l, item.id) }
-        : { label: t("email.viewTask"), url: taskUrl(l, item.id) },
-  });
+  const context = await projectContext(project);
+  await deliver(
+    [r],
+    (r, l, t) =>
+      sendEmail(r.email, t("email.assignedSubject", { title: item.title }), {
+        locale: l,
+        heading: item.title,
+        paragraphs: [t("email.assignedBody", { name: actor.name, title: item.title, project: project.name })],
+        cta:
+          item.kind === "request"
+            ? { label: t("email.viewRequest"), url: requestUrl(l, item.id) }
+            : { label: t("email.viewTask"), url: taskUrl(l, item.id) },
+      }),
+    (l, t) =>
+      itemCard(l, t, context, project, item, {
+        emoji: "📌",
+        kicker: t("telegram.assigned"),
+        accent: "#0ea5e9",
+        chips: [{ text: t(item.kind === "request" ? "telegram.request" : "telegram.task"), tone: "info" }],
+        facts: [person(t, "by", actor.name), now(l, t)],
+      }),
+  );
 }
 
 /**
  * A comment from the client goes to the team; a comment from the team goes to
- * the client. Internal notes are never emailed to clients.
+ * the client. Internal notes go to the team only.
  */
 export async function notifyComment(
-  item: { kind: "request" | "task"; id: string; title: string; assigneeId: string | null },
+  item: Item & { assigneeId: string | null },
   project: Project,
   actor: User,
   body: string,
   internal: boolean,
+  fileCount = 0,
 ) {
   const fromTeam = actor.role !== "client";
-  let list: Recipient[];
-  if (internal) {
-    list = await teamRecipients(project.id, item.assigneeId);
-  } else if (fromTeam) {
-    list = await clientRecipients(project.id);
-  } else {
-    list = await teamRecipients(project.id, item.assigneeId);
-  }
-  list = except(list, actor.id);
+  const list = except(
+    internal || !fromTeam ? await teamRecipients(project.id, item.assigneeId) : await clientRecipients(project.id),
+    actor.id,
+  );
+  const context = await projectContext(project);
+  const kicker = internal ? "telegram.internalNote" : fromTeam ? "telegram.teamMessage" : "telegram.clientMessage";
 
-  await Promise.all(
-    list.map((r) => {
-      const l = r.locale as Locale;
-      const t = tr(l);
-      return sendEmail(r.email, t("email.commentSubject", { title: item.title }), {
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(r.email, t("email.commentSubject", { title: item.title }), {
         locale: l,
         heading: item.title,
         paragraphs: [t("email.commentBody", { name: actor.name, title: item.title, project: project.name })],
@@ -294,16 +483,20 @@ export async function notifyComment(
           item.kind === "request"
             ? { label: t("email.viewRequest"), url: requestUrl(l, item.id) }
             : { label: t("email.viewTask"), url: taskUrl(l, item.id) },
-      });
-    }),
+      }),
+    (l, t) =>
+      itemCard(l, t, context, project, item, {
+        emoji: internal ? "🔒" : "💬",
+        kicker: t(kicker),
+        accent: internal ? "#78716c" : "#8b5cf6",
+        chips: [
+          { text: t(item.kind === "request" ? "telegram.request" : "telegram.task"), tone: "info" },
+          ...files(l, t, fileCount),
+        ],
+        facts: [person(t, "sender", actor.name), now(l, t)],
+        section: body ? { icon: "💬", label: t("telegram.message"), text: body } : undefined,
+      }),
+    // The team chat keeps its old feed: client messages only.
+    { team: !fromTeam && !internal },
   );
-
-  if (!fromTeam) {
-    await telegram(
-      `<b>💬 Client message · ${escapeHtml(project.name)}</b>\n${escapeHtml(item.title)}\n` +
-        `${escapeHtml(actor.name)}: ${escapeHtml(body.slice(0, 300))}\n` +
-        (item.kind === "request" ? requestUrl("fa", item.id) : taskUrl("fa", item.id)),
-    );
-  }
 }
-

@@ -29,6 +29,7 @@ import {
   notifyRoundAnswered,
   notifyRoundSent,
 } from "../notify";
+import { richTextFrom } from "../richtext";
 import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
 
 function refresh() {
@@ -65,7 +66,7 @@ export async function createRequest(_prev: FormState, form: FormData): Promise<F
   await requireProjectView(user, projectId);
 
   const title = str(form, "title", 200);
-  const description = str(form, "description", 20000);
+  const description = richTextFrom(form, "description");
   if (!title || !description) return { error: "missing_fields" };
 
   let id: string;
@@ -84,10 +85,10 @@ export async function createRequest(_prev: FormState, form: FormData): Promise<F
       })
       .returning();
     id = req.id;
-    await saveFiles(files, { projectId, requestId: req.id, uploadedById: user.id });
+    const saved = await saveFiles(files, { projectId, requestId: req.id, uploadedById: user.id });
     await addEvent({ projectId, requestId: req.id, actorId: user.id, kind: "created" });
     const [project] = await db.select().from(schema.project).where(eq(schema.project.id, projectId));
-    await notifyNewRequest(req, project, user);
+    await notifyNewRequest(req, project, user, saved.length);
   } catch (err) {
     return uploadError(err);
   }
@@ -136,7 +137,7 @@ export async function assignRequest(form: FormData) {
     kind: "assigned",
     meta: { assigneeId },
   });
-  if (assigneeId) await notifyAssigned({ kind: "request", id: req.id, title: req.title }, project, user, assigneeId);
+  if (assigneeId) await notifyAssigned({ kind: "request", id: req.id, title: req.title, number: req.number }, project, user, assigneeId);
   refresh();
 }
 
@@ -205,7 +206,7 @@ export async function sendRound(_prev: FormState, form: FormData): Promise<FormS
     body: message,
     meta: { roundId: round.id },
   });
-  await notifyRoundSent(req, project, user, message);
+  await notifyRoundSent(req, project, user, message, { position: round.position, questions });
   refresh();
   return { ok: "sent" };
 }
@@ -256,7 +257,7 @@ export async function convertRequest(form: FormData) {
   await addEvent({ projectId: req.projectId, taskId: task.id, actorId: user.id, kind: "created", body: note });
 
   await notifyRequestDecision(req, project, user, "converted", { taskId: task.id, note });
-  if (safeAssignee) await notifyAssigned({ kind: "task", id: task.id, title: task.title }, project, user, safeAssignee);
+  if (safeAssignee) await notifyAssigned({ kind: "task", id: task.id, title: task.title, number: task.number }, project, user, safeAssignee);
   refresh();
   redirect(`/${locale}/portal/tasks/${task.id}`);
 }
@@ -348,7 +349,7 @@ export async function answerRound(_prev: FormState, form: FormData): Promise<For
     kind: "round_answered",
     meta: { roundId: round.id },
   });
-  await notifyRoundAnswered(req, project, user);
+  await notifyRoundAnswered(req, project, user, { position: round.position, questions: round.questions, answers });
   refresh();
   return { ok: "sent" };
 }

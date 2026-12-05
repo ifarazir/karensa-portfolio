@@ -7,6 +7,8 @@ import CommentForm from "@/components/portal/CommentForm";
 import { ActionButton, AutoSubmitSelect, FormDialog } from "@/components/portal/dialogs";
 import RoundBuilder from "@/components/portal/RoundBuilder";
 import Rounds from "@/components/portal/Rounds";
+import DatePicker from "@/components/portal/DatePicker";
+import RichText from "@/components/portal/RichText";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import Timeline from "@/components/portal/Timeline";
 import { Badge, DetailRow, Field, FileList, PageHeader, PRIORITY_TONE, Ref, REQUEST_TONE } from "@/components/portal/ui";
@@ -123,7 +125,7 @@ export default async function RequestPage({ params }: { params: Promise<{ locale
                 </NativeSelect>
               </Field>
               <Field label={t("task.dueDate")} htmlFor="cv-due">
-                <Input id="cv-due" name="dueDate" type="date" />
+                <DatePicker id="cv-due" name="dueDate" />
               </Field>
             </div>
             <Field label={t("request.statusNote")} htmlFor="cv-note" optional={t("common.optional")}>
@@ -190,7 +192,7 @@ export default async function RequestPage({ params }: { params: Promise<{ locale
               <CardTitle className="text-base">{t("request.description")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="whitespace-pre-wrap text-sm leading-8" dir="auto">{req.description}</p>
+              <RichText value={req.description} />
               {files.length > 0 && (
                 <div className="border-t pt-4">
                   <FileList files={files} locale={locale} />

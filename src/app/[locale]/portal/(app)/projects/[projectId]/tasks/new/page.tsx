@@ -5,13 +5,14 @@ import { getTranslations } from "next-intl/server";
 import ActionForm from "@/components/portal/ActionForm";
 import FileInput from "@/components/portal/FileInput";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
+import DatePicker from "@/components/portal/DatePicker";
+import RichTextEditor from "@/components/portal/RichTextEditor";
 import SubmitButton from "@/components/portal/SubmitButton";
 import { Field } from "@/components/portal/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import { asLocale, assignableUsers, requireProjectManage, requireUser } from "@/lib/portal/access";
 import { createTask } from "@/lib/portal/actions/tasks";
 import { db, schema } from "@/lib/portal/db";
@@ -48,7 +49,13 @@ export default async function NewTaskPage({ params }: { params: Promise<{ locale
               <Input id="title" name="title" required maxLength={200} dir="auto" />
             </Field>
             <Field label={t("task.description")} htmlFor="description" optional={t("common.optional")}>
-              <Textarea id="description" name="description" rows={6} className="leading-7" dir="auto" />
+              <RichTextEditor
+                id="description"
+                name="description"
+                label={t("task.description")}
+                minHeight={200}
+                uploadUrl={`/api/portal/projects/${projectId}/images`}
+              />
             </Field>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label={t("task.assignee")} htmlFor="assigneeId">
@@ -67,7 +74,7 @@ export default async function NewTaskPage({ params }: { params: Promise<{ locale
                 </NativeSelect>
               </Field>
               <Field label={t("task.dueDate")} htmlFor="dueDate">
-                <Input id="dueDate" name="dueDate" type="date" />
+                <DatePicker id="dueDate" name="dueDate" />
               </Field>
             </div>
             <FileInput name="files" id="files" locale={locale} />

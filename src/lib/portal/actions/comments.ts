@@ -27,6 +27,7 @@ export async function addComment(_prev: FormState, form: FormData): Promise<Form
   if (!body && files.length === 0) return { error: "missing_fields" };
   const internal = isTeam(user) && form.get("internal") === "on";
 
+  let fileCount = 0;
   try {
     checkFiles(files);
     const ev = await addEvent({
@@ -38,13 +39,13 @@ export async function addComment(_prev: FormState, form: FormData): Promise<Form
       body: body || null,
       internal,
     });
-    await saveFiles(files, {
+    fileCount = (await saveFiles(files, {
       projectId: target.projectId,
       eventId: ev.id,
       requestId: kind === "request" ? target.id : null,
       taskId: kind === "task" ? target.id : null,
       uploadedById: user.id,
-    });
+    })).length;
   } catch (err) {
     if (err instanceof UploadError) return { error: err.code };
     console.error("[portal] addComment failed:", err);
@@ -53,11 +54,12 @@ export async function addComment(_prev: FormState, form: FormData): Promise<Form
 
   const [project] = await db.select().from(schema.project).where(eq(schema.project.id, target.projectId));
   await notifyComment(
-    { kind, id: target.id, title: target.title, assigneeId: target.assigneeId },
+    { kind, id: target.id, title: target.title, assigneeId: target.assigneeId, number: target.number },
     project,
     user,
     body,
     internal,
+    fileCount,
   );
   revalidatePath("/[locale]/portal", "layout");
   return { ok: "sent" };

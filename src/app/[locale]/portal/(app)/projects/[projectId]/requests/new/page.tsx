@@ -6,6 +6,7 @@ import { Bug, CircleHelp, PenLine, Sparkles } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
 import FileInput from "@/components/portal/FileInput";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
+import RichTextEditor from "@/components/portal/RichTextEditor";
 import SubmitButton from "@/components/portal/SubmitButton";
 import { Field } from "@/components/portal/ui";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Textarea } from "@/components/ui/textarea";
 import { asLocale, requireProjectView, requireUser } from "@/lib/portal/access";
 import { createRequest } from "@/lib/portal/actions/requests";
 import { db, schema } from "@/lib/portal/db";
@@ -77,14 +77,13 @@ export default async function NewRequestPage({ params }: { params: Promise<{ loc
             </Field>
 
             <Field label={t("request.description")} htmlFor="description">
-              <Textarea
+              <RichTextEditor
                 id="description"
                 name="description"
-                required
-                rows={8}
+                label={t("request.description")}
                 placeholder={t("request.descriptionPlaceholder")}
-                className="leading-7"
-                dir="auto"
+                minHeight={260}
+                uploadUrl={`/api/portal/projects/${projectId}/images`}
               />
             </Field>
 

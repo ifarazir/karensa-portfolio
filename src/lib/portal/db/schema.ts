@@ -26,6 +26,13 @@ export const user = pgTable("user", {
   role: text("role").$type<UserRole>().notNull().default("client"),
   active: boolean("active").notNull().default(true),
   locale: text("locale").$type<"fa" | "en">().notNull().default("fa"),
+  // Private chat with the portal's Telegram bot, set by /start <token> (lib/portal/telegram-link.ts).
+  telegramChatId: text("telegram_chat_id"),
+  telegramUsername: text("telegram_username"),
+  telegramLinkedAt: timestamp("telegram_linked_at"),
+  // One-time token behind the t.me/<bot>?start=… link; cleared once used.
+  telegramLinkToken: text("telegram_link_token").unique(),
+  telegramLinkExpiresAt: timestamp("telegram_link_expires_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

@@ -6,6 +6,9 @@ import { Check, Pencil } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
 import CommentForm from "@/components/portal/CommentForm";
 import { AutoSubmitSelect, FormDialog } from "@/components/portal/dialogs";
+import DatePicker from "@/components/portal/DatePicker";
+import RichText from "@/components/portal/RichText";
+import RichTextEditor from "@/components/portal/RichTextEditor";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
 import Timeline from "@/components/portal/Timeline";
@@ -20,6 +23,7 @@ import { db, schema } from "@/lib/portal/db";
 import { PRIORITIES, TASK_STATUSES } from "@/lib/portal/db/schema";
 import { fmtDate, fmtNum, toDateInput } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
+import { toRichHtml } from "@/lib/portal/richtext";
 import { directFiles, timeline, userNames } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
@@ -34,9 +38,11 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
   const team = isTeam(user);
   const manage = access.canManage;
 
-  const [[project], files, events, names, people, [req]] = await Promise.all([
+  const [[project], taskFiles, requestFiles, events, names, people, [req]] = await Promise.all([
     db.select().from(schema.project).where(eq(schema.project.id, task.projectId)),
     directFiles({ taskId }),
+    // A task made from a request carries the request's files.
+    task.requestId ? directFiles({ requestId: task.requestId }) : Promise.resolve([]),
     timeline({ taskId }, team),
     userNames([task.assigneeId]),
     manage ? assignableUsers(task.projectId) : Promise.resolve([]),
@@ -44,6 +50,7 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
       ? db.select().from(schema.request).where(eq(schema.request.id, task.requestId))
       : Promise.resolve([]),
   ]);
+  const files = [...requestFiles, ...taskFiles];
   const t = await getTranslations({ locale, namespace: "portal" });
   const stepIndex = TASK_STATUSES.indexOf(task.status);
   const flow = TASK_STATUSES.filter((s) => s !== "on_hold");
@@ -67,7 +74,15 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
         <Input id="ed-title" name="title" required maxLength={200} defaultValue={task.title} dir="auto" />
       </Field>
       <Field label={t("task.description")} htmlFor="ed-desc">
-        <Textarea id="ed-desc" name="description" rows={5} defaultValue={task.description ?? ""} dir="auto" />
+        <RichTextEditor
+          id="ed-desc"
+          name="description"
+          label={t("task.description")}
+          defaultValue={toRichHtml(task.description)}
+          minHeight={180}
+          stickyToolbar={false}
+          uploadUrl={`/api/portal/projects/${task.projectId}/images`}
+        />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t("task.priority")} htmlFor="ed-priority">
@@ -78,7 +93,7 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
           </NativeSelect>
         </Field>
         <Field label={t("task.dueDate")} htmlFor="ed-due">
-          <Input id="ed-due" name="dueDate" type="date" defaultValue={toDateInput(task.dueDate)} />
+          <DatePicker id="ed-due" name="dueDate" defaultValue={toDateInput(task.dueDate)} />
         </Field>
       </div>
     </FormDialog>
@@ -148,7 +163,7 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
                 <CardTitle className="text-base">{t("task.description")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {task.description && <p className="whitespace-pre-wrap text-sm leading-8" dir="auto">{task.description}</p>}
+                {task.description && <RichText value={task.description} />}
                 {files.length > 0 && (
                   <div className={cn(task.description && "border-t pt-4")}>
                     <FileList files={files} locale={locale} />

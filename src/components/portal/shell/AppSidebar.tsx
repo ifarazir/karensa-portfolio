@@ -14,6 +14,7 @@ import {
   LogOut,
   Moon,
   Sun,
+  UserRound,
   Users,
 } from "lucide-react";
 import { Logomark } from "@/components/Logo";
@@ -248,6 +249,12 @@ function NavUser({ locale, user, labels }: Pick<Props, "locale" | "user" | "labe
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <DropdownMenuItem asChild>
+                <Link href={`/${locale}/portal/account`}>
+                  <UserRound />
+                  {labels.account}
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => toggleTheme()}>
                 {theme === "dark" ? <Sun /> : <Moon />}
                 {theme === "dark" ? labels.lightMode : labels.darkMode}

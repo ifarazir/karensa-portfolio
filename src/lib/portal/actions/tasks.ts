@@ -9,6 +9,7 @@ import { PRIORITIES, TASK_STATUSES } from "../db/schema";
 import { addEvent } from "../events";
 import { dateOrNull, localeOf, oneOf, optStr, str, uuid, type FormState } from "../form";
 import { notifyAssigned, notifyTaskStatus } from "../notify";
+import { richTextFrom } from "../richtext";
 import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
 
 function refresh() {
@@ -47,7 +48,7 @@ export async function createTask(_prev: FormState, form: FormData): Promise<Form
       .values({
         projectId,
         title,
-        description: optStr(form, "description", 20000),
+        description: richTextFrom(form, "description") || null,
         priority: oneOf(str(form, "priority"), PRIORITIES, "normal"),
         assigneeId: safeAssignee,
         dueDate: dateOrNull(str(form, "dueDate", 10)),
@@ -59,7 +60,7 @@ export async function createTask(_prev: FormState, form: FormData): Promise<Form
     await addEvent({ projectId, taskId: task.id, actorId: user.id, kind: "created" });
     if (safeAssignee) {
       const [project] = await db.select().from(schema.project).where(eq(schema.project.id, projectId));
-      await notifyAssigned({ kind: "task", id: task.id, title }, project, user, safeAssignee);
+      await notifyAssigned({ kind: "task", id: task.id, title, number: task.number }, project, user, safeAssignee);
     }
   } catch (err) {
     if (err instanceof UploadError) return { error: err.code };
@@ -107,7 +108,7 @@ export async function assignTask(form: FormData) {
   if (assigneeId === task.assigneeId) return;
   await db.update(schema.task).set({ assigneeId, updatedAt: new Date() }).where(eq(schema.task.id, task.id));
   await addEvent({ projectId: task.projectId, taskId: task.id, actorId: user.id, kind: "assigned", meta: { assigneeId } });
-  if (assigneeId) await notifyAssigned({ kind: "task", id: task.id, title: task.title }, project, user, assigneeId);
+  if (assigneeId) await notifyAssigned({ kind: "task", id: task.id, title: task.title, number: task.number }, project, user, assigneeId);
   refresh();
 }
 
@@ -119,7 +120,7 @@ export async function updateTaskDetails(form: FormData) {
     .update(schema.task)
     .set({
       title,
-      description: optStr(form, "description", 20000),
+      description: richTextFrom(form, "description") || null,
       priority: oneOf(str(form, "priority"), PRIORITIES, task.priority),
       dueDate: dateOrNull(str(form, "dueDate", 10)),
       updatedAt: new Date(),

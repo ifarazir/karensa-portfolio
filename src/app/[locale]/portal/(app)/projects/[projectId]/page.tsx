@@ -54,7 +54,8 @@ export default async function ProjectPage({
   const tabs = TABS.filter((x) => x !== "settings" || admin);
   const tab: Tab = (tabs as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "requests";
   const filter = sp.filter === "closed" || sp.filter === "all" ? sp.filter : "open";
-  const view = sp.view === "board" ? "board" : "list";
+  // The board is the default; the list is opt-in with ?view=list.
+  const view = sp.view === "list" ? "list" : "board";
   const team = isTeam(user);
   const base = `/${locale}/portal/projects/${projectId}`;
 
@@ -241,7 +242,7 @@ async function FilterBar({ base, tab, filter, locale }: { base: string; tab: str
       {items.map(([key, label]) => (
         <Link
           key={key}
-          href={`${base}?tab=${tab}&filter=${key}`}
+          href={`${base}?tab=${tab}${tab === "tasks" ? "&view=list" : ""}&filter=${key}`}
           aria-current={filter === key ? "true" : undefined}
           className={cn(
             "inline-flex h-7 items-center rounded px-3 text-xs font-medium transition-colors",
@@ -285,8 +286,8 @@ async function RequestsTab({
 async function ViewToggle({ base, filter, view, locale }: { base: string; filter: string; view: string; locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "portal.project" });
   const items = [
-    ["list", t("viewList"), List, `${base}?tab=tasks&filter=${filter}`],
-    ["board", t("viewBoard"), Columns3, `${base}?tab=tasks&view=board`],
+    ["board", t("viewBoard"), Columns3, `${base}?tab=tasks`],
+    ["list", t("viewList"), List, `${base}?tab=tasks&view=list&filter=${filter}`],
   ] as const;
   return (
     <div className="inline-flex rounded-md border bg-background p-0.5 shadow-sm" role="group" aria-label={t("view")}>

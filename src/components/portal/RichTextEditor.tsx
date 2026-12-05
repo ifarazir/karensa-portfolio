@@ -1,0 +1,512 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { EditorView } from "@tiptap/pm/view";
+import Image from "@tiptap/extension-image";
+import { toast } from "sonner";
+import { useLocale, useTranslations } from "next-intl";
+import { EditorContent, Extension, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import TextAlign from "@tiptap/extension-text-align";
+import { CharacterCount, Placeholder } from "@tiptap/extensions";
+import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Check,
+  Code,
+  Heading2,
+  Heading3,
+  ImagePlus,
+  Italic,
+  Loader2,
+  Link2,
+  List,
+  ListOrdered,
+  Minus,
+  PilcrowLeft,
+  PilcrowRight,
+  Redo2,
+  RemoveFormatting,
+  SquareCode,
+  Strikethrough,
+  TextQuote,
+  Underline,
+  Undo2,
+  Unlink,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const ALIGNS = ["right", "center", "left", "justify"] as const;
+const ALIGN_ICON: Record<(typeof ALIGNS)[number], LucideIcon> = {
+  right: AlignRight,
+  center: AlignCenter,
+  left: AlignLeft,
+  justify: AlignJustify,
+};
+
+type Dir = "ltr" | "rtl";
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    blockDirection: {
+      /** Pin the selected blocks to a direction, or `null` to detect it from the text again. */
+      setBlockDirection: (dir: Dir | null) => ReturnType;
+    };
+  }
+}
+
+const TEXT_BLOCKS = ["paragraph", "heading"];
+const CONTAINERS = ["bulletList", "orderedList", "listItem", "blockquote"];
+
+/**
+ * Text blocks carry dir="auto" so each paragraph follows its own language.
+ * Containers carry a dir only when pinned: a dir="auto" list would ignore its
+ * items' text (they have their own dir) and fall back to LTR. CSS lines an
+ * unpinned list up with its first item instead (see .rich-text in globals.css).
+ */
+const BlockDirection = Extension.create({
+  name: "blockDirection",
+  addGlobalAttributes() {
+    const parse = (el: HTMLElement) => {
+      const dir = el.getAttribute("dir");
+      return dir === "ltr" || dir === "rtl" ? dir : null;
+    };
+    return [
+      {
+        types: TEXT_BLOCKS,
+        attributes: {
+          dir: { default: null, parseHTML: parse, renderHTML: (a) => ({ dir: a.dir ?? "auto" }) },
+        },
+      },
+      {
+        types: CONTAINERS,
+        attributes: {
+          dir: { default: null, parseHTML: parse, renderHTML: (a) => (a.dir ? { dir: a.dir } : {}) },
+        },
+      },
+    ];
+  },
+  addCommands() {
+    return {
+      setBlockDirection:
+        (dir) =>
+        ({ tr, state, dispatch }) => {
+          if (dispatch) {
+            const { from, to } = state.selection;
+            tr.doc.nodesBetween(from, to, (node, pos) => {
+              if ([...TEXT_BLOCKS, ...CONTAINERS].includes(node.type.name) && node.attrs.dir !== dir) {
+                tr.setNodeMarkup(pos, undefined, { ...node.attrs, dir });
+              }
+            });
+          }
+          return true;
+        },
+    };
+  },
+});
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"];
+const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+const imagesIn = (files: FileList | null | undefined) =>
+  Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
+
+/**
+ * Rich-text field for long descriptions. Posts its HTML in a hidden input
+ * named `name`; the server sanitizes it (lib/portal/richtext.ts). Every block
+ * paragraph reads in its own language's direction, and the toolbar can pin
+ * blocks to RTL or LTR.
+ */
+export default function RichTextEditor({
+  name,
+  id,
+  defaultValue = "",
+  placeholder,
+  label,
+  minHeight = 220,
+  invalid = false,
+  stickyToolbar = true,
+  uploadUrl,
+}: {
+  name: string;
+  id?: string;
+  /** Safe HTML (from toRichHtml) to start with. */
+  defaultValue?: string;
+  placeholder?: string;
+  /** Accessible name for the editing area. */
+  label?: string;
+  minHeight?: number;
+  invalid?: boolean;
+  /** Pin the toolbar under the page header while a long text scrolls. Off inside dialogs. */
+  stickyToolbar?: boolean;
+  /** Where pasted, dropped or picked images are uploaded; no images without it. */
+  uploadUrl?: string;
+}) {
+  const t = useTranslations("portal.editor");
+  const [html, setHtml] = useState(defaultValue);
+  const [uploading, setUploading] = useState(0);
+
+  /** Uploads each image and inserts it at `pos` (or the selection) as soon as it is stored. */
+  async function addImages(view: EditorView, files: File[], pos?: number) {
+    if (!uploadUrl) return;
+    for (const file of files) {
+      if (!IMAGE_TYPES.includes(file.type)) {
+        toast.error(t("imageType"));
+        continue;
+      }
+      if (file.size > IMAGE_MAX_BYTES) {
+        toast.error(t("imageTooLarge", { mb: IMAGE_MAX_BYTES / 1024 / 1024 }));
+        continue;
+      }
+      setUploading((n) => n + 1);
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const res = await fetch(uploadUrl, { method: "POST", body });
+        if (!res.ok) throw new Error(String(res.status));
+        const { url } = (await res.json()) as { url: string };
+        const node = view.state.schema.nodes.image.create({ src: url, alt: file.name.replace(/\.[^.]+$/, "") });
+        const tr =
+          pos === undefined
+            ? view.state.tr.replaceSelectionWith(node)
+            : view.state.tr.insert(Math.min(pos, view.state.doc.content.size), node);
+        view.dispatch(tr.scrollIntoView());
+        // Later images in the same drop go after this one.
+        if (pos !== undefined) pos += node.nodeSize;
+      } catch {
+        toast.error(t("imageFailed"));
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  }
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      BlockDirection,
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+      }),
+      TextAlign.configure({ types: ["heading", "paragraph"], alignments: [...ALIGNS] }),
+      Image.configure({ inline: false, allowBase64: false }),
+      Placeholder.configure({ placeholder: placeholder ?? "" }),
+      CharacterCount,
+    ],
+    content: defaultValue,
+    editorProps: {
+      attributes: {
+        ...(id ? { id } : {}),
+        role: "textbox",
+        "aria-multiline": "true",
+        ...(label ? { "aria-label": label } : {}),
+        class: "rich-text px-3 py-3 outline-none",
+        style: `min-height:${minHeight}px`,
+      },
+      handlePaste: (view, event) => {
+        const files = imagesIn(event.clipboardData?.files);
+        if (!uploadUrl || !files.length) return false;
+        void addImages(view, files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = imagesIn(event.dataTransfer?.files);
+        if (moved || !uploadUrl || !files.length) return false;
+        event.preventDefault();
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        void addImages(view, files, at?.pos);
+        return true;
+      },
+    },
+    onUpdate: ({ editor }) => setHtml(editor.isEmpty ? "" : editor.getHTML()),
+  });
+
+  return (
+    <div
+      className={cn(
+        "rounded-md border border-input bg-transparent shadow-sm transition-shadow focus-within:ring-1 focus-within:ring-ring",
+        invalid && "border-destructive",
+      )}
+    >
+      <input type="hidden" name={name} value={html} />
+      {editor ? (
+        <Toolbar
+          editor={editor}
+          sticky={stickyToolbar}
+          onImages={uploadUrl ? (files) => addImages(editor.view, files) : undefined}
+        />
+      ) : (
+        <div className="h-[42px] rounded-t-md border-b bg-muted/40" aria-hidden />
+      )}
+      {editor ? (
+        <EditorContent editor={editor} />
+      ) : (
+        <div style={{ minHeight }} aria-hidden />
+      )}
+      {editor && (
+        <Footer
+          editor={editor}
+          words={t("words")}
+          chars={t("chars")}
+          status={uploading > 0 ? t("imageUploading") : null}
+        />
+      )}
+    </div>
+  );
+}
+
+function Footer({
+  editor,
+  words,
+  chars,
+  status,
+}: {
+  editor: Editor;
+  words: string;
+  chars: string;
+  status: string | null;
+}) {
+  const count = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      words: editor.storage.characterCount.words() as number,
+      chars: editor.storage.characterCount.characters() as number,
+    }),
+  });
+  const nf = new Intl.NumberFormat(useLocale() === "fa" ? "fa-IR" : "en-US");
+  return (
+    <div className="flex items-center justify-end gap-3 border-t px-3 py-1.5 text-xs text-muted-foreground">
+      {status && (
+        <span className="me-auto inline-flex items-center gap-1.5" role="status">
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          {status}
+        </span>
+      )}
+      <span>
+        {nf.format(count.words)} {words}
+      </span>
+      <span>
+        {nf.format(count.chars)} {chars}
+      </span>
+    </div>
+  );
+}
+
+function Toolbar({
+  editor,
+  sticky,
+  onImages,
+}: {
+  editor: Editor;
+  sticky: boolean;
+  onImages?: (files: File[]) => void;
+}) {
+  const t = useTranslations("portal.editor");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const urlRef = useRef<HTMLInputElement>(null);
+
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      underline: e.isActive("underline"),
+      strike: e.isActive("strike"),
+      code: e.isActive("code"),
+      h2: e.isActive("heading", { level: 2 }),
+      h3: e.isActive("heading", { level: 3 }),
+      bullet: e.isActive("bulletList"),
+      ordered: e.isActive("orderedList"),
+      quote: e.isActive("blockquote"),
+      codeBlock: e.isActive("codeBlock"),
+      link: e.isActive("link"),
+      align: ALIGNS.find((a) => e.isActive({ textAlign: a })) ?? null,
+      dir: (e.state.selection.$from.parent.attrs.dir as Dir | null) ?? null,
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
+    }),
+  });
+
+  const chain = () => editor.chain().focus();
+
+  function openLink() {
+    setUrl((editor.getAttributes("link").href as string | undefined) ?? "");
+    setLinkOpen(true);
+    requestAnimationFrame(() => urlRef.current?.focus());
+  }
+
+  function applyLink() {
+    const value = url.trim();
+    if (!value) {
+      chain().extendMarkRange("link").unsetLink().run();
+    } else {
+      const href = /^(https?:|mailto:|tel:)/i.test(value) ? value : `https://${value}`;
+      chain().extendMarkRange("link").setLink({ href }).run();
+    }
+    setLinkOpen(false);
+  }
+
+  return (
+    <div
+      className={cn(
+        "rounded-t-md border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85",
+        sticky && "sticky top-14 z-10",
+      )}
+    >
+      <div role="toolbar" aria-label={t("toolbar")} className="flex flex-wrap items-center gap-0.5 p-1">
+        <Btn icon={Undo2} label={t("undo")} keys="Ctrl+Z" disabled={!s.canUndo} onClick={() => chain().undo().run()} />
+        <Btn icon={Redo2} label={t("redo")} keys="Ctrl+Shift+Z" disabled={!s.canRedo} onClick={() => chain().redo().run()} />
+        <Sep />
+        <Btn icon={Heading2} label={t("heading2")} active={s.h2} onClick={() => chain().toggleHeading({ level: 2 }).run()} />
+        <Btn icon={Heading3} label={t("heading3")} active={s.h3} onClick={() => chain().toggleHeading({ level: 3 }).run()} />
+        <Sep />
+        <Btn icon={Bold} label={t("bold")} keys="Ctrl+B" active={s.bold} onClick={() => chain().toggleBold().run()} />
+        <Btn icon={Italic} label={t("italic")} keys="Ctrl+I" active={s.italic} onClick={() => chain().toggleItalic().run()} />
+        <Btn icon={Underline} label={t("underline")} keys="Ctrl+U" active={s.underline} onClick={() => chain().toggleUnderline().run()} />
+        <Btn icon={Strikethrough} label={t("strike")} active={s.strike} onClick={() => chain().toggleStrike().run()} />
+        <Btn icon={Code} label={t("code")} active={s.code} onClick={() => chain().toggleCode().run()} />
+        <Btn icon={Link2} label={t("link")} active={s.link || linkOpen} onClick={openLink} />
+        {onImages && (
+          <>
+            <Btn icon={ImagePlus} label={t("image")} onClick={() => fileRef.current?.click()} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept={IMAGE_TYPES.join(",")}
+              multiple
+              hidden
+              // No name: the picked files must not be posted with the form.
+              onChange={(e) => {
+                const files = imagesIn(e.target.files);
+                e.target.value = "";
+                if (files.length) onImages(files);
+              }}
+            />
+          </>
+        )}
+        <Sep />
+        <Btn icon={List} label={t("bulletList")} active={s.bullet} onClick={() => chain().toggleBulletList().run()} />
+        <Btn icon={ListOrdered} label={t("orderedList")} active={s.ordered} onClick={() => chain().toggleOrderedList().run()} />
+        <Btn icon={TextQuote} label={t("quote")} active={s.quote} onClick={() => chain().toggleBlockquote().run()} />
+        <Btn icon={SquareCode} label={t("codeBlock")} active={s.codeBlock} onClick={() => chain().toggleCodeBlock().run()} />
+        <Btn icon={Minus} label={t("divider")} onClick={() => chain().setHorizontalRule().run()} />
+        <Sep />
+        {ALIGNS.map((a) => (
+          <Btn
+            key={a}
+            icon={ALIGN_ICON[a]}
+            label={t(`align.${a}`)}
+            active={s.align === a}
+            onClick={() => (s.align === a ? chain().unsetTextAlign().run() : chain().setTextAlign(a).run())}
+          />
+        ))}
+        <Sep />
+        <Btn
+          icon={PilcrowLeft}
+          label={t("rtl")}
+          active={s.dir === "rtl"}
+          onClick={() => chain().setBlockDirection(s.dir === "rtl" ? null : "rtl").run()}
+        />
+        <Btn
+          icon={PilcrowRight}
+          label={t("ltr")}
+          active={s.dir === "ltr"}
+          onClick={() => chain().setBlockDirection(s.dir === "ltr" ? null : "ltr").run()}
+        />
+        <Sep />
+        <Btn icon={RemoveFormatting} label={t("clear")} onClick={() => chain().unsetAllMarks().clearNodes().unsetTextAlign().setBlockDirection(null).run()} />
+      </div>
+
+      {linkOpen && (
+        <div className="flex items-center gap-1 border-t p-1.5">
+          <input
+            ref={urlRef}
+            type="url"
+            dir="ltr"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyLink();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setLinkOpen(false);
+                editor.commands.focus();
+              }
+            }}
+            placeholder="https://"
+            aria-label={t("linkUrl")}
+            className="h-8 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          <Btn icon={Check} label={t("linkApply")} onClick={applyLink} />
+          {s.link && (
+            <Btn
+              icon={Unlink}
+              label={t("linkRemove")}
+              onClick={() => {
+                chain().extendMarkRange("link").unsetLink().run();
+                setLinkOpen(false);
+              }}
+            />
+          )}
+          <Btn
+            icon={X}
+            label={t("linkCancel")}
+            onClick={() => {
+              setLinkOpen(false);
+              editor.commands.focus();
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Btn({
+  icon: Icon,
+  label,
+  keys,
+  active = false,
+  disabled = false,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  keys?: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title={keys ? `${label} (${keys})` : label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      // Keep the selection in the editor when a button is pressed.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={cn(
+        "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
+        active && "bg-accent text-foreground",
+      )}
+    >
+      <Icon className="size-4" aria-hidden />
+    </button>
+  );
+}
+
+function Sep() {
+  return <span className="mx-0.5 h-5 w-px shrink-0 bg-border" aria-hidden />;
+}
