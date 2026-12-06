@@ -6,13 +6,20 @@ import { ActionButton } from "@/components/portal/dialogs";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
 import PushDevices from "@/components/portal/PushDevices";
-import TelegramConnect from "@/components/portal/TelegramConnect";
+import MessengerConnect from "@/components/portal/MessengerConnect";
 import { Badge, Field, PageHeader } from "@/components/portal/ui";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { asLocale, requireUser } from "@/lib/portal/access";
-import { disconnectTelegram, sendTelegramTest, updateProfile } from "@/lib/portal/actions/account";
+import { asLocale, requireUser, type Locale } from "@/lib/portal/access";
+import {
+  disconnectBale,
+  disconnectTelegram,
+  sendBaleTest,
+  sendTelegramTest,
+  updateProfile,
+} from "@/lib/portal/actions/account";
+import { baleConfigured } from "@/lib/portal/bale";
 import { db, schema } from "@/lib/portal/db";
 import { fmtDate } from "@/lib/portal/format";
 import { vapidKeys } from "@/lib/portal/push";
@@ -22,7 +29,6 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   const locale = asLocale((await params).locale);
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "portal" });
-  const linked = Boolean(user.telegramChatId);
   const devices = await db
     .select()
     .from(schema.pushSubscription)
@@ -67,54 +73,43 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
           </ActionForm>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle className="text-base">{t("account.telegram")}</CardTitle>
-              {linked && (
-                <Badge tone="green">{t("account.connected")}</Badge>
-              )}
-            </div>
-            <CardDescription className="leading-6">{t("account.telegramLead")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!telegramConfigured() ? (
-              <p className="text-sm text-muted-foreground">{t("account.notConfigured")}</p>
-            ) : linked ? (
-              <div className="grid gap-4">
-                <p className="text-sm leading-7">
-                  {t("account.connectedAs", {
-                    who: user.telegramUsername ? `⁨@${user.telegramUsername}⁩` : "Telegram",
-                    date: fmtDate(user.telegramLinkedAt, locale),
-                  })}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <ActionButton
-                    action={sendTelegramTest}
-                    fields={{ locale }}
-                    trigger={{ label: t("account.test"), icon: <Send aria-hidden className="rtl:-scale-x-100" />, variant: "outline" }}
-                    successText={t("account.testSent")}
-                  />
-                  <ActionButton
-                    action={disconnectTelegram}
-                    fields={{ locale }}
-                    trigger={{ label: t("account.disconnect"), icon: <Unlink aria-hidden />, variant: "ghost" }}
-                    confirm={{
-                      title: t("account.disconnectTitle"),
-                      description: t("account.disconnectBody"),
-                      confirmLabel: t("account.disconnect"),
-                      cancelLabel: t("common.cancel"),
-                      destructive: true,
-                    }}
-                    successText={t("account.disconnected")}
-                  />
-                </div>
-              </div>
-            ) : (
-              <TelegramConnect />
-            )}
-          </CardContent>
-        </Card>
+        <MessengerCard
+          kind="telegram"
+          locale={locale}
+          configured={telegramConfigured()}
+          username={user.telegramUsername}
+          linkedAt={user.telegramChatId ? user.telegramLinkedAt : null}
+          test={sendTelegramTest}
+          disconnect={disconnectTelegram}
+          text={{
+            title: t("account.telegram"),
+            lead: t("account.telegramLead"),
+            app: "Telegram",
+            notConfigured: t("account.notConfigured"),
+            disconnectTitle: t("account.disconnectTitle"),
+            disconnectBody: t("account.disconnectBody"),
+            disconnected: t("account.disconnected"),
+          }}
+        />
+
+        <MessengerCard
+          kind="bale"
+          locale={locale}
+          configured={baleConfigured()}
+          username={user.baleUsername}
+          linkedAt={user.baleChatId ? user.baleLinkedAt : null}
+          test={sendBaleTest}
+          disconnect={disconnectBale}
+          text={{
+            title: t("account.bale"),
+            lead: t("account.baleLead"),
+            app: locale === "fa" ? "بله" : "Bale",
+            notConfigured: t("account.baleNotConfigured"),
+            disconnectTitle: t("account.baleDisconnectTitle"),
+            disconnectBody: t("account.baleDisconnectBody"),
+            disconnected: t("account.baleDisconnected"),
+          }}
+        />
 
         <Card>
           <CardHeader>
@@ -139,5 +134,86 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
         </Card>
       </div>
     </PanelPage>
+  );
+}
+
+/** A linked-bot card: connect, or (once linked) send a test and disconnect. */
+async function MessengerCard({
+  kind,
+  locale,
+  configured,
+  username,
+  linkedAt,
+  test,
+  disconnect,
+  text,
+}: {
+  kind: "telegram" | "bale";
+  locale: Locale;
+  configured: boolean;
+  username: string | null;
+  /** Set only while linked. */
+  linkedAt: Date | null;
+  test: (form: FormData) => Promise<void>;
+  disconnect: (form: FormData) => Promise<void>;
+  text: {
+    title: string;
+    lead: string;
+    /** Shown when the chat has no username. */
+    app: string;
+    notConfigured: string;
+    disconnectTitle: string;
+    disconnectBody: string;
+    disconnected: string;
+  };
+}) {
+  const t = await getTranslations({ locale, namespace: "portal" });
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle className="text-base">{text.title}</CardTitle>
+          {linkedAt && <Badge tone="green">{t("account.connected")}</Badge>}
+        </div>
+        <CardDescription className="leading-6">{text.lead}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {!configured ? (
+          <p className="text-sm text-muted-foreground">{text.notConfigured}</p>
+        ) : linkedAt ? (
+          <div className="grid gap-4">
+            <p className="text-sm leading-7">
+              {t("account.connectedAs", {
+                who: username ? `⁨@${username}⁩` : text.app,
+                date: fmtDate(linkedAt, locale),
+              })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <ActionButton
+                action={test}
+                fields={{ locale }}
+                trigger={{ label: t("account.test"), icon: <Send aria-hidden className="rtl:-scale-x-100" />, variant: "outline" }}
+                successText={t("account.testSent")}
+              />
+              <ActionButton
+                action={disconnect}
+                fields={{ locale }}
+                trigger={{ label: t("account.disconnect"), icon: <Unlink aria-hidden />, variant: "ghost" }}
+                confirm={{
+                  title: text.disconnectTitle,
+                  description: text.disconnectBody,
+                  confirmLabel: t("account.disconnect"),
+                  cancelLabel: t("common.cancel"),
+                  destructive: true,
+                }}
+                successText={text.disconnected}
+              />
+            </div>
+          </div>
+        ) : (
+          <MessengerConnect kind={kind} />
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -593,9 +593,22 @@
     "loginExpired": "⚠️ This sign-in request has expired or was already used. Choose “Sign in with Telegram” on the portal's sign-in page again.",
     "loginNotLinked": "This Telegram isn't linked to a Karensa portal account.\n\nSign in with Google or email first and connect Telegram on your account page. After that you can sign in with Telegram."
   },
+  "baleBot": {
+    "cmdStart": "Link your portal account",
+    "cmdStop": "Unlink and stop notifications",
+    "linked": "✅ {name}, your Bale account is now linked to the Karensa portal.\n\nUpdates on your requests and tasks will arrive here. Send /stop to unlink.",
+    "linkExpired": "⚠️ This link has expired or was already used.\n\nCreate a new one from the account page in the portal.",
+    "howToLink": "👋 Hi! This bot sends you notifications from the Karensa portal.\n\nTo link it, sign in to the portal and choose “Connect Bale” on your account page.",
+    "alreadyLinked": "✅ This Bale account is linked to {name} on the Karensa portal. Send /stop to unlink.",
+    "notLinked": "This Bale account isn't linked to a portal account.",
+    "unlinked": "🔕 Bale is unlinked from the Karensa portal. No more notifications will arrive here.",
+    "openAccount": "Portal account page",
+    "openPortal": "Open the portal",
+    "test": "🔔 Test message: portal notifications will arrive here like this."
+  },
   "account": {
     "title": "Account",
-    "lead": "Set your name and notification language, and get notifications in Telegram or your browser.",
+    "lead": "Set your name and notification language, and get notifications in Telegram, Bale or your browser.",
     "profile": "Profile",
     "profileLead": "The name Karensa and your colleagues see in the portal.",
     "name": "Name",
@@ -645,11 +658,22 @@
     "pushTestTitle": "🔔 Karensa test notification",
     "pushTestBody": "Portal notifications will arrive on this device.",
     "pushDevices": "{count, plural, one {# device} other {# devices}}",
+    "bale": "Bale notifications",
+    "baleLead": "Get updates on your requests and tasks in a private chat with the Bale bot.",
+    "baleConnect": "Connect Bale",
+    "openBale": "Open the bot in Bale",
+    "baleWaiting": "Start the bot in Bale. This page updates by itself.",
+    "baleDisconnectTitle": "Disconnect Bale?",
+    "baleDisconnectBody": "You'll stop getting notifications in Bale. Emails continue as before.",
+    "baleDisconnected": "Bale disconnected.",
+    "baleLinkedToast": "Bale connected.",
+    "baleNotConfigured": "The Bale bot isn't set up on the server yet.",
     "errors": {
       "generic": "That didn't work. Try again.",
       "name_required": "Enter your name.",
       "telegram_failed": "Couldn't reach Telegram. Try again in a moment.",
-      "push_failed": "Couldn't turn on notifications. Try again."
+      "push_failed": "Couldn't turn on notifications. Try again.",
+      "bale_failed": "Couldn't reach Bale. Try again in a moment."
     }
   },
   "datePicker": {

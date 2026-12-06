@@ -9,6 +9,8 @@ import { localeOf, str, UUID_RE, type FormState } from "../form";
 import { parseSubscription, saveSubscription, sendPush, vapidKeys } from "../push";
 import { telegramApi } from "../telegram";
 import { createLink, telegramConfigured, unlink } from "../telegram-link";
+import { baleApi, baleConfigured } from "../bale";
+import * as baleLinks from "../bale-link";
 import fa from "../../../../messages/portal/fa.json";
 import en from "../../../../messages/portal/en.json";
 
@@ -51,6 +53,39 @@ export async function sendTelegramTest(form: FormData) {
   if (!user.telegramChatId) return;
   const messages = user.locale === "en" ? en : fa;
   await telegramApi("sendMessage", { chat_id: user.telegramChatId, text: messages.telegramBot.test });
+}
+
+/* ------------------------------- Bale ------------------------------- */
+
+export async function baleLink(): Promise<{ url: string; minutes: number } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "generic" };
+  if (!baleConfigured()) return { error: "bale_failed" };
+  try {
+    return await baleLinks.createLink(user.id);
+  } catch (err) {
+    console.error("[portal] bale link failed:", err);
+    return { error: "bale_failed" };
+  }
+}
+
+/** Polled by the account page while the user is in Bale. */
+export async function baleLinked(): Promise<boolean> {
+  const user = await getCurrentUser();
+  return Boolean(user?.baleChatId);
+}
+
+export async function disconnectBale(form: FormData) {
+  const user = await requireUser(localeOf(form));
+  await baleLinks.unlink(user.id);
+  revalidatePath("/[locale]/portal", "layout");
+}
+
+export async function sendBaleTest(form: FormData) {
+  const user = await requireUser(localeOf(form));
+  if (!user.baleChatId) return;
+  const messages = user.locale === "en" ? en : fa;
+  await baleApi("sendMessage", { chat_id: user.baleChatId, text: messages.baleBot.test });
 }
 
 /* ----------------------------- web push ----------------------------- */

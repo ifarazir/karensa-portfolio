@@ -33,6 +33,12 @@ export const user = pgTable("user", {
   // One-time token behind the t.me/<bot>?start=… link; cleared once used.
   telegramLinkToken: text("telegram_link_token").unique(),
   telegramLinkExpiresAt: timestamp("telegram_link_expires_at"),
+  // Same for the Bale bot (lib/portal/bale-link.ts), via ble.ir/<bot>?start=….
+  baleChatId: text("bale_chat_id"),
+  baleUsername: text("bale_username"),
+  baleLinkedAt: timestamp("bale_linked_at"),
+  baleLinkToken: text("bale_link_token").unique(),
+  baleLinkExpiresAt: timestamp("bale_link_expires_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

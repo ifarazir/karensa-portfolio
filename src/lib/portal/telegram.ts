@@ -54,7 +54,7 @@ const TONE_CSS = `
 /** Text for a JS string literal inside an inline <script>. */
 const js = (s: string) => JSON.stringify(s).replace(/</g, "\\u003c");
 
-function clip(text: string, max: number) {
+export function clip(text: string, max: number) {
   if (text.length <= max) return text;
   return `${text.slice(0, max).trimEnd()}…`;
 }
@@ -119,7 +119,7 @@ const TONE_DOT: Record<Tone, string> = { neutral: "", info: "🔹", warn: "🔸"
 
 const LONG_SECTION = 320;
 
-function isPublicHttps(url: string) {
+export function isPublicHttps(url: string) {
   try {
     const u = new URL(url);
     return u.protocol === "https:" && u.hostname !== "localhost" && u.hostname.includes(".");
@@ -177,8 +177,11 @@ function caption(card: TelegramCard) {
 
 /* ------------------------------- send ------------------------------- */
 
-/** Telegram refuses the whole message over one bad button URL (e.g. localhost). */
-function keyboard(card: TelegramCard) {
+/**
+ * The card's link buttons as an inline keyboard (Bale takes the same shape).
+ * Telegram refuses the whole message over one bad button URL (e.g. localhost).
+ */
+export function keyboard(card: TelegramCard) {
   const buttons = card.buttons.filter((b) => isPublicHttps(b.url));
   if (!buttons.length) return undefined;
   const [first, ...rest] = buttons;
