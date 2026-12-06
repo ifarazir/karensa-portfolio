@@ -152,3 +152,19 @@ export async function imageResponse(key: string, type: string) {
     },
   });
 }
+
+/* ------------------------------ resource files ------------------------------ */
+
+/** Saves one file of a project or brand resource under UPLOAD_DIR/resources. */
+export async function saveResourceFile(file: File) {
+  checkFiles([file]);
+  await mkdir(path.join(uploadDir(), "resources"), { recursive: true });
+  const key = `resources/${randomUUID()}${path.extname(file.name).toLowerCase().slice(0, 12)}`;
+  await writeFile(path.join(uploadDir(), key), Buffer.from(await file.arrayBuffer()));
+  return {
+    fileKey: key,
+    fileName: file.name.slice(0, 200) || "file",
+    fileType: file.type || "application/octet-stream",
+    fileSize: file.size,
+  };
+}

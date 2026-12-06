@@ -227,7 +227,8 @@
       "logo_large": "The icon is larger than 2 MB.",
       "not_found": "This project wasn't found.",
       "generic": "Couldn't save. Try again."
-    }
+    },
+    "resources": "Resources"
   },
   "request": {
     "newTitle": "New request",
@@ -723,5 +724,80 @@
   "edit": {
     "changeLine": "{field}: from “{from}” to “{to}”",
     "descriptionChanged": "The description was updated."
+  },
+  "resource": {
+    "lead": "The project's code repositories, sites, design files and docs, all in one place.",
+    "brandTitle": "Brand resources",
+    "brandLead": "These also show on every project of this brand.",
+    "brandEmpty": "Add the brand's logo, brand guide, fonts and shared accounts here.",
+    "fromBrand": "{name} brand resources",
+    "fromBrandLead": "Shared by every project of this brand.",
+    "fromBrandLeadAdmin": "Shown on every project of this brand. Edit them on the brand page.",
+    "noOwn": "No resources for this project yet.",
+    "empty": "No resources yet",
+    "emptyLeadTeam": "Add the code repositories, the live and staging sites, the Figma file and the docs so everyone finds them in one place.",
+    "emptyLeadClient": "The Karensa team puts the project's links and files here.",
+    "add": "Add resource",
+    "addTitle": "New resource",
+    "addLead": "Paste a link or upload a file. The kind and title are worked out from the link.",
+    "added": "Resource added.",
+    "editTitle": "Edit resource",
+    "edit": "Edit “{title}”",
+    "saved": "Resource saved.",
+    "delete": "Delete “{title}”",
+    "deleteConfirm": "Delete “{title}”?",
+    "deleteLead": "The link is removed from the portal.",
+    "deleteLeadFile": "The resource and its file are deleted for good.",
+    "deleted": "Resource deleted.",
+    "url": "Link",
+    "urlHint": "For example a GitHub, GitLab or Hamgit repository, or a site address.",
+    "titleField": "Title",
+    "titleHint": "Left empty, it comes from the link or the file name.",
+    "kind": {
+      "repo": "Code repository",
+      "site": "Site or environment",
+      "design": "Design",
+      "docs": "Docs",
+      "file": "File",
+      "other": "Other"
+    },
+    "detect": "Detect automatically",
+    "label": "Role",
+    "labelHint": "For example Frontend, Backend or Staging",
+    "note": "Note",
+    "file": "File",
+    "replaceFile": "New file to replace the current one",
+    "removeFile": "Remove current file",
+    "internal": "Only the Karensa team can see this",
+    "internalBadge": "Team only",
+    "kindField": "Kind",
+    "group": {
+      "repo": "Code repositories",
+      "site": "Sites and environments",
+      "design": "Design",
+      "docs": "Docs",
+      "file": "Files",
+      "other": "Other"
+    },
+    "suggestions": [
+      "Frontend",
+      "Backend",
+      "API",
+      "Mobile app",
+      "Admin panel",
+      "Infrastructure",
+      "Production",
+      "Staging",
+      "Logo",
+      "Brand guide"
+    ],
+    "errors": {
+      "bad_url": "That link isn't valid. It should start with https://.",
+      "link_or_file": "Add a link or pick a file.",
+      "too_large": "The file is larger than the upload limit.",
+      "blocked_type": "This file type can't be uploaded.",
+      "not_found": "This resource wasn't found.",
+      "generic": "Couldn't save. Please try again."
+    }
   }
 }

@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { Columns3, List, MailPlus, Plus, UserMinus, UserPlus, Users } from "lucide-react";
+import { Columns3, FolderGit2, List, MailPlus, Plus, UserMinus, UserPlus, Users } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
 import LogoPicker from "@/components/portal/LogoPicker";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
+import { AddResource, ResourceList } from "@/components/portal/Resources";
 import { RequestRows, TaskRows } from "@/components/portal/Rows";
 import { BoardSkeleton, MembersSkeleton, TableSkeleton } from "@/components/portal/skeletons";
 import TaskBoard, { type BoardTask } from "@/components/portal/TaskBoard";
@@ -27,10 +28,18 @@ import { db, schema } from "@/lib/portal/db";
 import { PRIORITIES, PROJECT_STATUSES, TASK_STATUSES } from "@/lib/portal/db/schema";
 import { fmtDate, fmtNum } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
-import { brandOptions, listRequests, listTasks, logoUrl, projectIconUrl, projectMembers } from "@/lib/portal/queries";
+import {
+  brandOptions,
+  listRequests,
+  listResources,
+  listTasks,
+  logoUrl,
+  projectIconUrl,
+  projectMembers,
+} from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
-const TABS = ["requests", "tasks", "members", "settings"] as const;
+const TABS = ["requests", "tasks", "resources", "members", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function ProjectPage({
@@ -153,6 +162,18 @@ export default async function ProjectPage({
       {tab === "tasks" && (
         <Suspense key={`tasks-${filter}-${view}`} fallback={<ListFallback board={view === "board"} toggle />}>
           <TasksTab projectId={projectId} locale={locale} filter={filter} view={view} base={base} canMove={access.canManage} />
+        </Suspense>
+      )}
+      {tab === "resources" && (
+        <Suspense key="resources" fallback={<TableSkeleton rows={4} />}>
+          <ResourcesTab
+            projectId={projectId}
+            brand={brand ? { id: brand.id, name: brand.name } : null}
+            locale={locale}
+            team={team}
+            canManage={access.canManage}
+            admin={admin}
+          />
         </Suspense>
       )}
       {tab === "members" && (
@@ -382,6 +403,70 @@ async function TasksTab({
         <ViewToggle base={base} filter={filter} view={view} locale={locale} />
       </div>
       <TaskRows rows={rows} locale={locale} emptyText={t("project.noTasks")} />
+    </div>
+  );
+}
+
+async function ResourcesTab({
+  projectId,
+  brand,
+  locale,
+  team,
+  canManage,
+  admin,
+}: {
+  projectId: string;
+  brand: { id: string; name: string } | null;
+  locale: Locale;
+  team: boolean;
+  canManage: boolean;
+  admin: boolean;
+}) {
+  const t = await getTranslations({ locale, namespace: "portal.resource" });
+  const [own, fromBrand] = await Promise.all([
+    listResources({ projectId }, team),
+    brand ? listResources({ brandId: brand.id }, team) : [],
+  ]);
+  const add = canManage ? <AddResource owner={{ projectId }} locale={locale} /> : null;
+
+  if (own.length === 0 && fromBrand.length === 0) {
+    return (
+      <Empty icon={FolderGit2} title={t("empty")} action={add}>
+        {canManage ? t("emptyLeadTeam") : t("emptyLeadClient")}
+      </Empty>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">{t("lead")}</p>
+          {add}
+        </div>
+        {own.length > 0 ? (
+          <ResourceList resources={own} locale={locale} manage={canManage} />
+        ) : (
+          <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">{t("noOwn")}</p>
+        )}
+      </div>
+      {brand && fromBrand.length > 0 && (
+        <div className="flex flex-col gap-4 border-t pt-6">
+          <div>
+            <h2 className="text-base font-semibold">
+              {admin ? (
+                <Link href={`/${locale}/portal/admin/brands/${brand.id}`} className="hover:underline">
+                  {t("fromBrand", { name: brand.name })}
+                </Link>
+              ) : (
+                t("fromBrand", { name: brand.name })
+              )}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{admin ? t("fromBrandLeadAdmin") : t("fromBrandLead")}</p>
+          </div>
+          <ResourceList resources={fromBrand} locale={locale} />
+        </div>
+      )}
     </div>
   );
 }

@@ -11,7 +11,9 @@ import {
   primaryKey,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /* ------------------------------------------------------------------ */
 /* Better Auth tables. Field names follow Better Auth's core schema.   */
@@ -477,6 +479,44 @@ export const attachment = pgTable(
   ],
 );
 
+export const RESOURCE_KINDS = ["repo", "site", "design", "docs", "file", "other"] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+/**
+ * A link or file people keep coming back to: a git repository, the live or
+ * staging site, a design file, docs, brand assets. It belongs to one project,
+ * or to one brand and then shows on every project of that brand. Internal
+ * resources are for the team only.
+ */
+export const resource = pgTable(
+  "resource",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").references(() => project.id, { onDelete: "cascade" }),
+    brandId: uuid("brand_id").references(() => brand.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<ResourceKind>().notNull(),
+    title: text("title").notNull(),
+    url: text("url"),
+    /** What it is to the project, e.g. "Backend" for a repo or "Staging" for a site. */
+    label: text("label"),
+    note: text("note"),
+    /** An uploaded file under UPLOAD_DIR/resources, served by /api/portal/resources/[id]/file. */
+    fileKey: text("file_key"),
+    fileName: text("file_name"),
+    fileType: text("file_type"),
+    fileSize: integer("file_size"),
+    internal: boolean("internal").notNull().default(false),
+    createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("resource_project_idx").on(t.projectId),
+    index("resource_brand_idx").on(t.brandId),
+    check("resource_owner_check", sql`(${t.projectId} is null) <> (${t.brandId} is null)`),
+  ],
+);
+
 export type User = typeof user.$inferSelect;
 export type Project = typeof project.$inferSelect;
 export type Request = typeof request.$inferSelect;
@@ -488,3 +528,4 @@ export type Invitation = typeof invitation.$inferSelect;
 export type Brand = typeof brand.$inferSelect;
 export type PushSubscription = typeof pushSubscription.$inferSelect;
 export type TelegramLogin = typeof telegramLogin.$inferSelect;
+export type Resource = typeof resource.$inferSelect;

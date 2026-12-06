@@ -57,6 +57,13 @@
       "when": 1796592158060,
       "tag": "0007_request_merge",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796594562790,
+      "tag": "0008_resources",
+      "breakpoints": true
     }
   ]
 }

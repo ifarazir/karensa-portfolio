@@ -330,3 +330,14 @@ export async function brandDetail(brandId: string) {
     })),
   };
 }
+
+/** Resources of a project or a brand, grouped by kind in the caller; internal ones only for the team. */
+export async function listResources(owner: { projectId: string } | { brandId: string }, includeInternal: boolean) {
+  const ownerCond =
+    "projectId" in owner ? eq(schema.resource.projectId, owner.projectId) : eq(schema.resource.brandId, owner.brandId);
+  return db
+    .select()
+    .from(schema.resource)
+    .where(includeInternal ? ownerCond : and(ownerCond, eq(schema.resource.internal, false)))
+    .orderBy(asc(schema.resource.createdAt));
+}

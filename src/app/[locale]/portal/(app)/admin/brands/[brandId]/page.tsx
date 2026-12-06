@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { FolderOpen, Globe, Lock, Mail, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { FolderGit2, FolderOpen, Globe, Lock, Mail, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import BrandFields from "@/components/portal/BrandFields";
 import ProjectFields from "@/components/portal/ProjectFields";
+import { AddResource, ResourceList } from "@/components/portal/Resources";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import { Badge, BrandMark, Empty, PageHeader, ProjectMark } from "@/components/portal/ui";
@@ -13,7 +14,7 @@ import { asLocale, requireAdmin } from "@/lib/portal/access";
 import { createProject, deleteBrand, updateBrand } from "@/lib/portal/actions/admin";
 import { listSep } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
-import { brandDetail } from "@/lib/portal/queries";
+import { brandDetail, listResources } from "@/lib/portal/queries";
 
 export default async function BrandPage({ params }: { params: Promise<{ locale: string; brandId: string }> }) {
   const { locale: l, brandId } = await params;
@@ -23,6 +24,7 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
   const data = await brandDetail(brandId);
   if (!data) notFound();
   const { brand, projects } = data;
+  const resources = await listResources({ brandId }, true);
   const t = await getTranslations({ locale, namespace: "portal" });
   const sep = listSep(locale);
 
@@ -117,61 +119,80 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
-        <Card className="overflow-hidden lg:col-span-2">
-          <CardHeader className="border-b">
-            <CardTitle className="text-base">{t("brand.projects")}</CardTitle>
-          </CardHeader>
-          {projects.length === 0 ? (
-            <CardContent className="p-6">
-              <Empty icon={FolderOpen} className="border-0 py-8">{t("brand.noProjects")}</Empty>
-            </CardContent>
-          ) : (
-            <Table>
-              <TableHeader className="bg-muted/50">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="ps-4">{t("project.name")}</TableHead>
-                  <TableHead>{t("brand.clientReps")}</TableHead>
-                  <TableHead className="hidden pe-4 md:table-cell">{t("brand.teamReps")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {projects.map((p) => (
-                  <TableRow key={p.id} className="relative">
-                    <TableCell className="ps-4 align-top">
-                      <div className="flex items-start gap-3">
-                        <ProjectMark icon={p.icon} className="size-8" />
-                        <div className="min-w-0">
-                          <Link
-                            href={`/${locale}/portal/projects/${p.id}`}
-                            className="block font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
-                            dir="auto"
-                          >
-                            {p.name}
-                          </Link>
-                          {p.status !== "active" && (
-                            <Badge tone={p.status === "paused" ? "amber" : "muted"} className="mt-1">
-                              {t(`projectStatus.${p.status}`)}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="align-top text-sm">
-                      {p.clients.length ? (
-                        p.clients.map((m) => m.name).join(sep)
-                      ) : (
-                        <span className="text-muted-foreground">{t("brand.noReps")}</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden pe-4 align-top text-sm text-muted-foreground md:table-cell">
-                      {p.team.length ? p.team.map((m) => m.name).join(sep) : "—"}
-                    </TableCell>
+        <div className="grid gap-6 lg:col-span-2">
+          <Card className="overflow-hidden">
+            <CardHeader className="border-b">
+              <CardTitle className="text-base">{t("brand.projects")}</CardTitle>
+            </CardHeader>
+            {projects.length === 0 ? (
+              <CardContent className="p-6">
+                <Empty icon={FolderOpen} className="border-0 py-8">{t("brand.noProjects")}</Empty>
+              </CardContent>
+            ) : (
+              <Table>
+                <TableHeader className="bg-muted/50">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="ps-4">{t("project.name")}</TableHead>
+                    <TableHead>{t("brand.clientReps")}</TableHead>
+                    <TableHead className="hidden pe-4 md:table-cell">{t("brand.teamReps")}</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Card>
+                </TableHeader>
+                <TableBody>
+                  {projects.map((p) => (
+                    <TableRow key={p.id} className="relative">
+                      <TableCell className="ps-4 align-top">
+                        <div className="flex items-start gap-3">
+                          <ProjectMark icon={p.icon} className="size-8" />
+                          <div className="min-w-0">
+                            <Link
+                              href={`/${locale}/portal/projects/${p.id}`}
+                              className="block font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                              dir="auto"
+                            >
+                              {p.name}
+                            </Link>
+                            {p.status !== "active" && (
+                              <Badge tone={p.status === "paused" ? "amber" : "muted"} className="mt-1">
+                                {t(`projectStatus.${p.status}`)}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="align-top text-sm">
+                        {p.clients.length ? (
+                          p.clients.map((m) => m.name).join(sep)
+                        ) : (
+                          <span className="text-muted-foreground">{t("brand.noReps")}</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden pe-4 align-top text-sm text-muted-foreground md:table-cell">
+                        {p.team.length ? p.team.map((m) => m.name).join(sep) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b">
+              <div className="grid gap-1.5">
+                <CardTitle className="text-base">{t("resource.brandTitle")}</CardTitle>
+                <CardDescription>{t("resource.brandLead")}</CardDescription>
+              </div>
+              <AddResource owner={{ brandId: brand.id }} locale={locale} />
+            </CardHeader>
+            <CardContent className="p-6">
+              {resources.length === 0 ? (
+                <Empty icon={FolderGit2} className="border-0 py-8">{t("resource.brandEmpty")}</Empty>
+              ) : (
+                <ResourceList resources={resources} locale={locale} manage narrow />
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="grid gap-6">
           <Card>

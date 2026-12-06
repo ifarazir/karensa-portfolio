@@ -171,8 +171,14 @@ export async function deleteBrand(form: FormData) {
   const locale = localeOf(form);
   await requireAdmin(locale);
   const id = uuid(form, "brandId");
+  // Brand resources go with the brand (cascade); take their files off the disk too.
+  const files = await db
+    .select({ key: schema.resource.fileKey })
+    .from(schema.resource)
+    .where(eq(schema.resource.brandId, id));
   const [b] = await db.delete(schema.brand).where(eq(schema.brand.id, id)).returning();
   if (b?.logoKey) await removeStored(b.logoKey);
+  if (b) for (const f of files) if (f.key) await removeStored(f.key);
   refresh();
   redirect(`/${locale}/portal/admin/brands`);
 }
