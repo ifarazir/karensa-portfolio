@@ -6,7 +6,7 @@ import { sendEmail, siteUrl } from "./email";
 import fa from "../../../messages/portal/fa.json";
 import en from "../../../messages/portal/en.json";
 import type { Locale } from "./access";
-import type { Answers, Priority, Project, PushSubscription, Question, Request, TaskStatus, User } from "./db/schema";
+import type { Answers, FieldChange, Priority, Project, PushSubscription, Question, Request, RequestType, TaskStatus, User } from "./db/schema";
 import { fmtDate, fmtNum } from "./format";
 import { cardToPush, sendPush, subscriptionsOf } from "./push";
 import { richTextToPlain } from "./richtext";
@@ -403,6 +403,101 @@ export async function notifyRequestDecision(
       }
       return card;
     },
+  );
+}
+
+/** "Priority: from Normal to Low", one line per edited field, in the reader's language. */
+function changeLines(t: T, changes: FieldChange[]) {
+  return changes.map((c) => {
+    if (c.field === "description") return t("edit.descriptionChanged");
+    const value = (v: string) =>
+      c.field === "type"
+        ? t(`requestType.${v as RequestType}`)
+        : c.field === "priority"
+          ? t(`priority.${v as Priority}`)
+          : v;
+    return t("edit.changeLine", { field: t(`request.${c.field}`), from: value(c.from), to: value(c.to) });
+  });
+}
+
+/** The team edited a request: the client hears what changed and why. */
+export async function notifyRequestEdited(
+  req: ReqInfo,
+  project: Project,
+  actor: User,
+  changes: FieldChange[],
+  reason: string | null,
+) {
+  const list = except(await clientRecipients(project.id), actor.id);
+  const context = await projectContext(project);
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(r.email, t("email.editedSubject", { title: req.title }), {
+        locale: l,
+        heading: req.title,
+        paragraphs: [
+          t("email.editedBody", { name: actor.name, title: req.title, project: project.name }),
+          ...changeLines(t, changes),
+        ],
+        quote: reason,
+        cta: { label: t("email.viewRequest"), url: requestUrl(l, req.id) },
+      }),
+    (l, t) =>
+      itemCard(l, t, context, project, reqItem(req), {
+        emoji: "✏️",
+        kicker: t("telegram.edited"),
+        accent: "#0ea5e9",
+        chips: [],
+        facts: [person(t, "by", actor.name), now(l, t)],
+        section: {
+          icon: "📝",
+          label: t("telegram.editChanges"),
+          text: [...changeLines(t, changes), ...(reason ? ["", `💬 ${reason}`] : [])].join("\n"),
+        },
+      }),
+  );
+}
+
+/** A request was folded into another: the client is pointed at the one that stays. */
+export async function notifyRequestMerged(
+  source: ReqInfo,
+  target: ReqInfo,
+  project: Project,
+  actor: User,
+  reason: string | null,
+) {
+  const list = except(await clientRecipients(project.id), actor.id);
+  const context = await projectContext(project);
+  const vars = (l: Locale) => ({
+    title: source.title,
+    target: target.title,
+    ref: `R-${fmtNum(target.number ?? 0, l)}`,
+    project: project.name,
+  });
+  await deliver(
+    list,
+    (r, l, t) =>
+      sendEmail(r.email, t("email.mergedSubject", { title: source.title }), {
+        locale: l,
+        heading: source.title,
+        paragraphs: [t("email.mergedBody", vars(l))],
+        quote: reason,
+        cta: { label: t("email.viewRequest"), url: requestUrl(l, target.id) },
+      }),
+    (l, t) =>
+      itemCard(l, t, context, project, reqItem(target), {
+        emoji: "🔗",
+        kicker: t("telegram.merged"),
+        accent: "#8b5cf6",
+        chips: [{ text: `R-${fmtNum(source.number ?? 0, l)} → R-${fmtNum(target.number ?? 0, l)}`, tone: "info" }],
+        facts: [person(t, "by", actor.name), now(l, t)],
+        section: {
+          icon: "🔗",
+          label: t("telegram.note"),
+          text: [t("email.mergedBody", vars(l)), ...(reason ? ["", `💬 ${reason}`] : [])].join("\n"),
+        },
+      }),
   );
 }
 

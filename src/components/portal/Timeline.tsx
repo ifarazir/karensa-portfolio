@@ -1,6 +1,10 @@
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import {
+  ArrowRight,
   ArrowRightLeft,
+  GitMerge,
+  Pencil,
   CircleHelp,
   CircleCheck,
   CirclePlus,
@@ -12,7 +16,10 @@ import {
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import type { Locale } from "@/lib/portal/access";
+import type { FieldChange } from "@/lib/portal/db/schema";
+import { changedHunks, diffLines } from "@/lib/portal/diff";
 import { fmtDate, fmtNum, isolate } from "@/lib/portal/format";
+import { richTextToPlain } from "@/lib/portal/richtext";
 import type { TimelineItem } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 import RichText from "./RichText";
@@ -27,6 +34,69 @@ const EVENT_ICON: Record<string, LucideIcon> = {
   converted: ListPlus,
   approved: CircleCheck,
 };
+
+type T = Awaited<ReturnType<typeof getTranslations<"portal">>>;
+
+/** What an edit changed: old and new value per field, and the description's changed lines. */
+async function Changes({ changes, t }: { changes: FieldChange[]; t: T }) {
+  const value = (c: FieldChange, v: string) =>
+    c.field === "type" ? t(`requestType.${v}`) : c.field === "priority" ? t(`priority.${v}`) : v;
+  return (
+    <div className="mt-2 space-y-2">
+      {changes.map((c) => {
+        if (c.field !== "description") {
+          return (
+            <p key={c.field} className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-6">
+              <span className="text-muted-foreground">{t(`request.${c.field}`)}:</span>
+              <del className="text-muted-foreground decoration-red-500/60" dir="auto">{value(c, c.from)}</del>
+              <ArrowRight className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+              <ins className="font-medium no-underline" dir="auto">{value(c, c.to)}</ins>
+            </p>
+          );
+        }
+        const hunks = changedHunks(diffLines(richTextToPlain(c.from), richTextToPlain(c.to)));
+        return (
+          <div key={c.field} className="space-y-1.5">
+            <p className="text-muted-foreground">{t("timeline.descriptionChanged")}</p>
+            {hunks.length > 0 && (
+              <div className="overflow-hidden rounded-md border text-[13px] leading-6">
+                {hunks.map((h, i) =>
+                  h === null ? (
+                    <div key={i} className="px-3 text-muted-foreground" aria-hidden>{t("timeline.unchanged")}</div>
+                  ) : (
+                    <div
+                      key={i}
+                      className={cn(
+                        "flex gap-2 whitespace-pre-wrap px-3 py-0.5",
+                        h.kind === "add" && "bg-emerald-50 dark:bg-emerald-400/10",
+                        h.kind === "del" && "bg-red-50 text-muted-foreground line-through decoration-red-500/50 dark:bg-red-400/10",
+                        h.kind === "same" && "text-muted-foreground",
+                      )}
+                    >
+                      <span className="w-3 shrink-0 select-none font-mono" aria-hidden>
+                        {h.kind === "add" ? "+" : h.kind === "del" ? "−" : ""}
+                      </span>
+                      {h.kind !== "same" && (
+                        <span className="sr-only">{t(h.kind === "add" ? "timeline.added" : "timeline.removed")}: </span>
+                      )}
+                      <span className="min-w-0" dir="auto">{h.text}</span>
+                    </div>
+                  ),
+                )}
+              </div>
+            )}
+            <details className="group rounded-md border px-3 py-2">
+              <summary className="cursor-pointer text-muted-foreground">{t("timeline.previousDescription")}</summary>
+              <div className="mt-2 border-t pt-2">
+                <RichText value={c.from} />
+              </div>
+            </details>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 /** Activity feed: comments as message cards, other events as one-line entries on a rail. */
 export default async function Timeline({
@@ -109,6 +179,50 @@ export default async function Timeline({
                   <div className="mt-3">
                     <FileList files={e.files} locale={locale} />
                   </div>
+                )}
+              </div>
+            </li>
+          );
+        }
+
+        if (e.kind === "edited" || e.kind === "merged_in" || e.kind === "merged") {
+          const Icon = e.kind === "edited" ? Pencil : GitMerge;
+          const ref = `R-${fmtNum(e.meta?.requestNumber ?? 0, locale)}`;
+          const link = (chunks: React.ReactNode) =>
+            e.meta?.requestId ? (
+              <Link
+                href={`/${locale}/portal/requests/${e.meta.requestId}`}
+                className="font-medium underline underline-offset-4"
+                dir="ltr"
+              >
+                {chunks}
+              </Link>
+            ) : (
+              <span dir="ltr">{chunks}</span>
+            );
+          return (
+            <li key={e.id} className="relative flex gap-3 text-sm">
+              <span className="relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full border bg-card ring-4 ring-card">
+                <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1 pt-1.5">
+                <p className="leading-6">
+                  <span>
+                    {e.kind === "edited"
+                      ? t("timeline.edited", { name })
+                      : t.rich(e.kind === "merged_in" ? "timeline.merged_in" : "timeline.merged", { name, ref, link })}
+                  </span>
+                  <time className="ms-2 text-xs text-muted-foreground">{date}</time>
+                </p>
+                {e.kind !== "edited" && e.meta?.requestTitle && (
+                  <p className="text-muted-foreground" dir="auto">«{e.meta.requestTitle}»</p>
+                )}
+                {e.meta?.changes && e.meta.changes.length > 0 && <Changes changes={e.meta.changes} t={t} />}
+                {e.body && (
+                  <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted px-3 py-2 leading-7" dir="auto">
+                    <span className="font-medium">{t("timeline.reason")}: </span>
+                    {e.body}
+                  </p>
                 )}
               </div>
             </li>

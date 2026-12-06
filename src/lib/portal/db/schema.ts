@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   pgTable,
   text,
   timestamp,
@@ -115,6 +116,8 @@ export const REQUEST_STATUSES = [
   "converted",
   "rejected",
   "withdrawn",
+  /** Folded into another request (mergedIntoId); kept so its history stays readable. */
+  "merged",
 ] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
@@ -249,6 +252,10 @@ export const request = pgTable(
     assigneeId: text("assignee_id").references(() => user.id, {
       onDelete: "set null",
     }),
+    /** Set when status is "merged": the request this one was folded into. */
+    mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => request.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
@@ -332,10 +339,27 @@ export const EVENT_KINDS = [
   "approved",
   /** A client sent a task back from ready for test, with what to fix in the body (rich text). */
   "changes_requested",
+  /** The team edited a request's fields; meta.changes holds before and after, the body the reason. */
+  "edited",
+  /** On the kept request: another request (meta.requestNumber) was merged into it. */
+  "merged_in",
+  /** On the folded request: it was merged into meta.requestId. */
+  "merged",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
+export const EDITABLE_REQUEST_FIELDS = ["title", "type", "priority", "description"] as const;
+export type EditableRequestField = (typeof EDITABLE_REQUEST_FIELDS)[number];
+
+/** One edited field. Values are stored raw: an enum key, a title, or description HTML. */
+export type FieldChange = { field: EditableRequestField; from: string; to: string };
+
 export type EventMeta = {
+  changes?: FieldChange[];
+  /** The other request of a merge. */
+  requestId?: string;
+  requestNumber?: number;
+  requestTitle?: string;
   from?: string;
   to?: string;
   assigneeId?: string | null;

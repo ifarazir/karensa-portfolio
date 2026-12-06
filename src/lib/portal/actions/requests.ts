@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, count, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   assignableUsers,
@@ -17,7 +17,9 @@ import {
   QUESTION_KINDS,
   REQUEST_TYPES,
   type Answers,
+  type FieldChange,
   type Question,
+  type Request,
   type User,
 } from "../db/schema";
 import { addEvent } from "../events";
@@ -25,11 +27,14 @@ import { dateOrNull, localeOf, oneOf, optStr, str, uuid, type FormState } from "
 import {
   notifyAssigned,
   notifyNewRequest,
+  notifyRequestEdited,
+  notifyRequestMerged,
   notifyRequestDecision,
   notifyRoundAnswered,
   notifyRoundSent,
 } from "../notify";
-import { richTextFrom } from "../richtext";
+import { mergeCandidates } from "../queries";
+import { richTextFrom, richTextToPlain, sanitizeRichText, toRichHtml } from "../richtext";
 import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
 
 function refresh() {
@@ -213,7 +218,7 @@ export async function sendRound(_prev: FormState, form: FormData): Promise<FormS
 
 export async function convertRequest(form: FormData) {
   const { locale, user, req, project } = await managed(form);
-  if (req.status === "converted") return;
+  if (req.status === "converted" || req.status === "merged") return;
 
   const assigneeId = str(form, "assigneeId", 64) || null;
   const allowed = assigneeId ? await assignableUsers(req.projectId) : [];
@@ -225,7 +230,7 @@ export async function convertRequest(form: FormData) {
     const [claimed] = await tx
       .update(schema.request)
       .set({ status: "converted", updatedAt: new Date() })
-      .where(and(eq(schema.request.id, req.id), ne(schema.request.status, "converted")))
+      .where(and(eq(schema.request.id, req.id), notInArray(schema.request.status, ["converted", "merged"])))
       .returning({ id: schema.request.id });
     if (!claimed) return null;
     const [created] = await tx
@@ -262,9 +267,211 @@ export async function convertRequest(form: FormData) {
   redirect(`/${locale}/portal/tasks/${task.id}`);
 }
 
+/** Rich text in one canonical form, so editor markup and stored markup compare equal. */
+function canonical(html: string) {
+  return sanitizeRichText(toRichHtml(html)).replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The team edits a request's title, type, priority or description. Every
+ * changed field is kept on the timeline with its old and new value and the
+ * reason, so the client sees what was changed and why.
+ *
+ * The form also posts the values it was opened with (orig_*). A field the
+ * editor left as it was keeps whatever is stored now, so a dialog opened
+ * before someone else's edit can't quietly undo it.
+ */
+export async function editRequest(_prev: FormState, form: FormData): Promise<FormState> {
+  const { user, req, project } = await managed(form);
+  if (req.status === "merged" || req.status === "converted") return { error: "generic" };
+
+  const title = str(form, "title", 200);
+  const description = richTextFrom(form, "description");
+  if (!title || !description) return { error: "missing_fields" };
+  const submitted = {
+    title,
+    type: oneOf(str(form, "type"), REQUEST_TYPES, req.type),
+    priority: oneOf(str(form, "priority"), PRIORITIES, req.priority),
+  };
+  const orig = {
+    title: form.has("orig_title") ? str(form, "orig_title", 200) : req.title,
+    type: form.has("orig_type") ? str(form, "orig_type", 40) : req.type,
+    priority: form.has("orig_priority") ? str(form, "orig_priority", 40) : req.priority,
+  };
+  const origDescription = form.has("orig_description") ? String(form.get("orig_description")) : req.description;
+  const descriptionTouched = canonical(description) !== canonical(origDescription);
+  const reason = optStr(form, "reason", 4000);
+
+  const result = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(schema.request).where(eq(schema.request.id, req.id)).for("update");
+    if (!current || current.status === "merged" || current.status === "converted") return null;
+
+    const changes: FieldChange[] = [];
+    const next: Partial<typeof submitted> & { description?: string } = {};
+    for (const field of ["title", "type", "priority"] as const) {
+      if (submitted[field] === orig[field] || submitted[field] === current[field]) continue;
+      changes.push({ field, from: current[field], to: submitted[field] });
+      Object.assign(next, { [field]: submitted[field] });
+    }
+    const before = toRichHtml(current.description);
+    if (descriptionTouched && canonical(description) !== canonical(before)) {
+      changes.push({ field: "description", from: before, to: description });
+      next.description = description;
+    }
+    if (changes.length === 0) return { current, changes };
+
+    await tx
+      .update(schema.request)
+      .set({ ...next, updatedAt: new Date() })
+      .where(eq(schema.request.id, req.id));
+    return { current: { ...current, ...next }, changes };
+  });
+  if (!result) return { error: "generic" };
+  const { current, changes } = result;
+  if (changes.length === 0) return { error: "no_changes" };
+
+  await addEvent({
+    projectId: req.projectId,
+    requestId: req.id,
+    actorId: user.id,
+    kind: "edited",
+    body: reason,
+    meta: { changes },
+  });
+  await notifyRequestEdited(current, project, user, changes, reason);
+  refresh();
+  return { ok: "saved" };
+}
+
+const CLOSED_FOR_MERGE = ["converted", "merged", "rejected", "withdrawn"] as const;
+
+/**
+ * Folds another request of the same project into this one. The other request
+ * is not deleted: it is marked "merged" and points here, so links to it and
+ * its conversation keep working. Its description can be appended here and
+ * its files moved over; the team can then trim the description with an edit.
+ * An unanswered question round moves here too, so the client can still
+ * answer it.
+ */
+export async function mergeRequest(_prev: FormState, form: FormData): Promise<FormState> {
+  const { user, req, project } = await managed(form);
+  if ((CLOSED_FOR_MERGE as readonly string[]).includes(req.status)) return { error: "generic" };
+  const sourceId = str(form, "sourceId", 64);
+  const candidates = await mergeCandidates(req.id, req.projectId);
+  if (!candidates.some((c) => c.id === sourceId)) return { error: "pick_request" };
+
+  const appendDescription = form.get("appendDescription") === "on";
+  const moveFiles = form.get("moveFiles") === "on";
+  const reason = optStr(form, "reason", 4000);
+
+  type Outcome = { error: string } | { source: Request; target: Request; changes: FieldChange[] };
+  const result: Outcome = await db.transaction(async (tx) => {
+    // Lock both rows in one statement, in id order: two opposite merges then
+    // queue up instead of each claiming the other's request.
+    const rows = await tx
+      .select()
+      .from(schema.request)
+      .where(inArray(schema.request.id, [req.id, sourceId]))
+      .orderBy(asc(schema.request.id))
+      .for("update");
+    const target = rows.find((r) => r.id === req.id);
+    const source = rows.find((r) => r.id === sourceId);
+    if (!target || (CLOSED_FOR_MERGE as readonly string[]).includes(target.status)) return { error: "generic" };
+    if (!source || source.projectId !== target.projectId || source.status === "converted" || source.status === "merged") {
+      return { error: "pick_request" };
+    }
+
+    const openRound = (requestId: string) =>
+      tx
+        .select({ id: schema.requestRound.id })
+        .from(schema.requestRound)
+        .where(and(eq(schema.requestRound.requestId, requestId), isNull(schema.requestRound.answeredAt)));
+    const [sourceOpen] = await openRound(source.id);
+    if (sourceOpen) {
+      const [targetOpen] = await openRound(target.id);
+      if (targetOpen) return { error: "both_open_rounds" };
+    }
+
+    await tx
+      .update(schema.request)
+      .set({ status: "merged", mergedIntoId: target.id, updatedAt: new Date() })
+      .where(eq(schema.request.id, source.id));
+
+    const changes: FieldChange[] = [];
+    const patch: Partial<Request> = { updatedAt: new Date() };
+    if (appendDescription && richTextToPlain(source.description)) {
+      const before = toRichHtml(target.description);
+      // Title first, so dir="auto" takes the title's direction rather than the Latin "R-".
+      const heading = `<h3 dir="auto">${escapeText(source.title)} (R-${source.number})</h3>`;
+      const after = sanitizeRichText(`${before}<hr>${heading}${toRichHtml(source.description)}`);
+      changes.push({ field: "description", from: before, to: after });
+      patch.description = after;
+    }
+    if (sourceOpen) {
+      const [{ n }] = await tx
+        .select({ n: count() })
+        .from(schema.requestRound)
+        .where(eq(schema.requestRound.requestId, target.id));
+      await tx
+        .update(schema.requestRound)
+        .set({ requestId: target.id, position: n + 1 })
+        .where(eq(schema.requestRound.id, sourceOpen.id));
+      // Attachments of an open round are not there yet; answers land on the target.
+      if (target.status === "submitted" || target.status === "in_review") patch.status = "needs_info";
+    }
+    await tx.update(schema.request).set(patch).where(eq(schema.request.id, target.id));
+
+    if (moveFiles) {
+      await tx
+        .update(schema.attachment)
+        .set({ requestId: target.id })
+        .where(
+          and(
+            eq(schema.attachment.requestId, source.id),
+            isNull(schema.attachment.eventId),
+            isNull(schema.attachment.roundId),
+          ),
+        );
+    }
+    return { source, target: { ...target, ...patch }, changes };
+  });
+  if ("error" in result) return { error: result.error };
+  const { source, target, changes } = result;
+
+  await addEvent({
+    projectId: target.projectId,
+    requestId: target.id,
+    actorId: user.id,
+    kind: "merged_in",
+    body: reason,
+    meta: {
+      requestId: source.id,
+      requestNumber: source.number,
+      requestTitle: source.title,
+      changes: changes.length ? changes : undefined,
+    },
+  });
+  await addEvent({
+    projectId: target.projectId,
+    requestId: source.id,
+    actorId: user.id,
+    kind: "merged",
+    body: reason,
+    // `source` is the row as locked before the merge, so this is its old status.
+    meta: { requestId: target.id, requestNumber: target.number, requestTitle: target.title, from: source.status },
+  });
+  await notifyRequestMerged(source, target, project, user, reason);
+  refresh();
+  return { ok: "merged" };
+}
+
+function escapeText(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 export async function rejectRequest(form: FormData) {
   const { user, req, project } = await managed(form);
-  if (req.status === "converted" || req.status === "rejected") return;
+  if (req.status === "converted" || req.status === "rejected" || req.status === "merged") return;
   const note = optStr(form, "note", 4000);
   await setStatus(req.id, req.projectId, user, req.status, "rejected", note);
   await notifyRequestDecision(req, project, user, "rejected", { note });
@@ -278,7 +485,7 @@ export async function withdrawRequest(form: FormData) {
   const user = await requireUser(locale);
   const { req } = await loadRequest(uuid(form, "requestId"));
   await requireProjectView(user, req.projectId);
-  if (req.status === "converted" || req.status === "rejected" || req.status === "withdrawn") return;
+  if (["converted", "rejected", "withdrawn", "merged"].includes(req.status)) return;
   await setStatus(req.id, req.projectId, user, req.status, "withdrawn");
   refresh();
 }
@@ -291,6 +498,7 @@ export async function answerRound(_prev: FormState, form: FormData): Promise<For
   if (!round || round.answeredAt) return { error: "generic" };
   const { req, project } = await loadRequest(round.requestId);
   await requireProjectView(user, req.projectId);
+  if (req.status === "merged") return { error: "generic" };
 
   const answers: Answers = {};
   const fileQuestions: { id: string; files: File[] }[] = [];

@@ -1,0 +1,2 @@
+ALTER TABLE "request" ADD COLUMN "merged_into_id" uuid;--> statement-breakpoint
+ALTER TABLE "request" ADD CONSTRAINT "request_merged_into_id_request_id_fk" FOREIGN KEY ("merged_into_id") REFERENCES "public"."request"("id") ON DELETE set null ON UPDATE no action;

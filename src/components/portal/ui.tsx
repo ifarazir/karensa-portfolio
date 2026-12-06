@@ -25,6 +25,7 @@ export const REQUEST_TONE: Record<string, Tone> = {
   converted: "green",
   rejected: "red",
   withdrawn: "muted",
+  merged: "violet",
 };
 
 export const TASK_TONE: Record<string, Tone> = {

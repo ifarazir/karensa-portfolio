@@ -122,7 +122,8 @@
     "needs_info": "Waiting for you",
     "converted": "Turned into a task",
     "rejected": "Declined",
-    "withdrawn": "Withdrawn"
+    "withdrawn": "Withdrawn",
+    "merged": "Merged"
   },
   "requestStatusTeam": {
     "needs_info": "Waiting for client"
@@ -292,14 +293,36 @@
       "blocked_type": "This file type isn't accepted.",
       "invalid_questions": "Some questions are incomplete. Each needs text, and choice questions need at least two options.",
       "generic": "Something went wrong. Please try again.",
-      "total_too_large": "All files together are over {mb} MB. Send some of them separately."
+      "total_too_large": "All files together are over {mb} MB. Send some of them separately.",
+      "no_changes": "Nothing was changed.",
+      "pick_request": "Choose an open request from this project.",
+      "both_open_rounds": "Both requests have unanswered questions. Wait for the client to answer one of them, then merge."
     },
     "details": "Details",
     "convertLead": "A task is created from this request and the client is notified.",
     "rejectLead": "The client is notified and sees the reason.",
     "withdrawLead": "The Karensa team will stop working on this request.",
     "assigned": "Owner updated.",
-    "reviewStarted": "Review started."
+    "reviewStarted": "Review started.",
+    "edit": "Edit",
+    "editTitle": "Edit request",
+    "editLead": "Every change is kept in the request's history with its old value, and the client is notified.",
+    "editReason": "Reason for the change (the client sees it)",
+    "editReasonPlaceholder": "e.g. Lowered the priority because it moved to the next release.",
+    "edited": "Changes saved.",
+    "merge": "Merge request",
+    "mergeTitle": "Merge a request into this one",
+    "mergeLead": "The chosen request isn't deleted: it is marked “Merged” and links here. Any unanswered questions on it move to this request. The client sees the merge on both requests.",
+    "mergeSource": "Which request should be merged into this one?",
+    "mergePick": "Choose a request",
+    "mergeAppend": "Append its description to this request's description",
+    "mergeAppendHelp": "You can then use “Edit” to keep only the part you need.",
+    "mergeFiles": "Move its attached files to this request",
+    "mergeReason": "Reason for the merge (the client sees it)",
+    "mergeSubmit": "Merge",
+    "merged": "Request merged.",
+    "mergedInto": "This request was merged into {ref} and continues there.",
+    "openMergedInto": "Go to {ref}"
   },
   "task": {
     "newTitle": "New task",
@@ -355,7 +378,16 @@
     "comment": "Send message",
     "someone": "Deleted user",
     "approved": "{name} approved the task and marked it done",
-    "changes_requested": "{name} asked for changes"
+    "changes_requested": "{name} asked for changes",
+    "edited": "{name} edited the request",
+    "merged_in": "{name} merged request <link>{ref}</link> into this one",
+    "merged": "{name} merged this request into <link>{ref}</link>",
+    "reason": "Reason",
+    "descriptionChanged": "Description changes",
+    "previousDescription": "Previous description",
+    "added": "Added",
+    "removed": "Removed",
+    "unchanged": "…"
   },
   "users": {
     "title": "Users",
@@ -430,7 +462,11 @@
     "taskApprovedSubject": "Approved: {title}",
     "taskApprovedBody": "{name} reviewed and approved the task “{title}” in “{project}”. The task is done.",
     "taskChangesSubject": "Changes needed: {title}",
-    "taskChangesBody": "{name} reviewed the task “{title}” in “{project}” and asked for changes. The task is back in progress."
+    "taskChangesBody": "{name} reviewed the task “{title}” in “{project}” and asked for changes. The task is back in progress.",
+    "editedSubject": "Request “{title}” was edited",
+    "editedBody": "{name} edited the request “{title}” in “{project}”:",
+    "mergedSubject": "Request “{title}” was merged into another",
+    "mergedBody": "The request “{title}” in “{project}” was merged into {ref} “{target}”. It continues there from now on."
   },
   "board": {
     "empty": "No tasks",
@@ -570,7 +606,10 @@
     "note": "Note",
     "taskApproved": "Client approved the task",
     "taskChanges": "Client asked for changes",
-    "changes": "Changes"
+    "changes": "Changes",
+    "edited": "Request edited",
+    "editChanges": "Changes",
+    "merged": "Two requests merged"
   },
   "telegramBot": {
     "cmdStart": "Link your portal account",
@@ -680,5 +719,9 @@
     "pick": "Pick a date",
     "today": "Today",
     "clear": "Clear date"
+  },
+  "edit": {
+    "changeLine": "{field}: from “{from}” to “{to}”",
+    "descriptionChanged": "The description was updated."
   }
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db, schema } from "./db";
 import type { User } from "./db/schema";
@@ -220,6 +220,21 @@ export async function roundsOf(requestId: string) {
     answeredBy: r.answeredById ? names.get(r.answeredById)?.name ?? null : null,
     files: files.filter((f) => f.roundId === r.id),
   }));
+}
+
+/** Requests of the same project that can still be merged into `requestId`. */
+export async function mergeCandidates(requestId: string, projectId: string) {
+  return db
+    .select({ id: schema.request.id, number: schema.request.number, title: schema.request.title })
+    .from(schema.request)
+    .where(
+      and(
+        eq(schema.request.projectId, projectId),
+        ne(schema.request.id, requestId),
+        notInArray(schema.request.status, ["converted", "merged"]),
+      ),
+    )
+    .orderBy(asc(schema.request.number));
 }
 
 export async function projectMembers(projectId: string) {
