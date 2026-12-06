@@ -515,6 +515,7 @@ async function TelegramGroupCard({ projectId, locale, group }: { projectId: stri
                 action={sendTelegramGroupTest}
                 fields={{ locale, projectId }}
                 successText={t("projectGroup.testSent")}
+                errorTexts={{ unlinked: t("projectGroup.testUnlinked"), generic: t("projectGroup.testFailed") }}
                 trigger={{ label: t("projectGroup.test"), icon: <BellRing aria-hidden />, variant: "outline", size: "sm" }}
               />
               <GroupConnect projectId={projectId} locale={locale} relink />

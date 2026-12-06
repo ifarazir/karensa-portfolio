@@ -198,6 +198,8 @@ export const project = pgTable("project", {
   telegramGroupLinkedAt: timestamp("telegram_group_linked_at"),
   telegramGroupLinkToken: text("telegram_group_link_token").unique(),
   telegramGroupLinkExpiresAt: timestamp("telegram_group_link_expires_at"),
+  /** Language for the group a pending link will add; becomes telegramGroupLocale once used. */
+  telegramGroupLinkLocale: text("telegram_group_link_locale").$type<"fa" | "en">(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

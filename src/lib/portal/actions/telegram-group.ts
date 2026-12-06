@@ -6,7 +6,7 @@ import { getCurrentUser, projectAccess, requireUser } from "../access";
 import { db, schema } from "../db";
 import { localeOf, uuid, UUID_RE } from "../form";
 import { telegramApi } from "../telegram";
-import { createGroupLink, unlinkGroup } from "../telegram-group";
+import { createGroupLink, sendToGroup, unlinkGroup } from "../telegram-group";
 import { telegramConfigured } from "../telegram-link";
 import fa from "../../../../messages/portal/fa.json";
 import en from "../../../../messages/portal/en.json";
@@ -51,7 +51,8 @@ export async function disconnectTelegramGroup(form: FormData) {
   revalidatePath("/[locale]/portal", "layout");
 }
 
-export async function sendTelegramGroupTest(form: FormData) {
+/** Sends a test message; an error names why it didn't arrive ("failed", or "unlinked" when the bot lost the group). */
+export async function sendTelegramGroupTest(form: FormData): Promise<void | { error: string }> {
   await requireUser(localeOf(form));
   const projectId = uuid(form, "projectId");
   if (!(await managed(projectId))) return;
@@ -60,6 +61,9 @@ export async function sendTelegramGroupTest(form: FormData) {
     .from(schema.project)
     .where(eq(schema.project.id, projectId));
   if (!p?.chatId) return;
-  const text = (p.locale === "en" ? en : fa).telegramBot.groupTest.replace("{project}", p.name);
-  await telegramApi("sendMessage", { chat_id: p.chatId, text });
+  const text = (p.locale === "en" ? en : fa).telegramBot.groupTest.replace("{project}", () => p.name);
+  const result = await sendToGroup(p.chatId, (chatId) => telegramApi("sendMessage", { chat_id: chatId, text }));
+  if (result === "sent" || result === "queued") return;
+  if (result === "unlinked") revalidatePath("/[locale]/portal", "layout");
+  return { error: result };
 }

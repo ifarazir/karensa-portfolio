@@ -120,17 +120,25 @@ export function ActionButton({
   trigger,
   confirm,
   successText,
+  errorTexts,
 }: {
-  action: (form: FormData) => Promise<void>;
+  /** May return `{ error }` instead of throwing; the toast then comes from `errorTexts` (or its `generic`). */
+  action: (form: FormData) => Promise<void | { error: string }>;
   fields: Record<string, string>;
   trigger: Trigger;
   confirm?: { title: string; description?: string; confirmLabel: string; cancelLabel: string; destructive?: boolean };
   successText?: string;
+  errorTexts?: Record<string, string>;
 }) {
   const [pending, start] = useTransition();
   const run = () =>
     start(async () => {
-      await action(toForm(fields));
+      const res = await action(toForm(fields));
+      if (res?.error) {
+        const text = errorTexts?.[res.error] ?? errorTexts?.generic;
+        if (text) toast.error(text);
+        return;
+      }
       if (successText) toast.success(successText);
     });
 

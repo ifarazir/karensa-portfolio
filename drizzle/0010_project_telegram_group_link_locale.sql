@@ -1,0 +1,1 @@
+ALTER TABLE "project" ADD COLUMN "telegram_group_link_locale" text;

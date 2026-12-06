@@ -6,7 +6,7 @@ import {
   type ChatMemberUpdate,
   type GroupMessage,
 } from "@/lib/portal/telegram-group";
-import { handleUpdate, validWebhookSecret } from "@/lib/portal/telegram-link";
+import { ensureWebhook, handleUpdate, validWebhookSecret } from "@/lib/portal/telegram-link";
 import { handleLoginCallback, handleLoginStart, isLoginStart } from "@/lib/portal/telegram-login";
 
 type Update = Parameters<typeof handleUpdate>[0] & {
@@ -19,6 +19,8 @@ export async function POST(req: Request) {
   if (!validWebhookSecret(req.headers.get("x-telegram-bot-api-secret-token"))) {
     return new Response("Not found", { status: 404 });
   }
+  // Keeps the subscription current after a deploy that added update types; at most hourly, not awaited.
+  ensureWebhook().catch((err) => console.error("[portal] telegram webhook check failed:", err));
   try {
     const update = (await req.json()) as Update;
     const msg = update.message;

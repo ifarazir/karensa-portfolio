@@ -195,14 +195,42 @@ export async function telegramApi<T = unknown>(method: string, body: Record<stri
   return call(method, token, body) as Promise<T>;
 }
 
+/** A refused Bot API call, with what Telegram said to do about it. */
+export class TelegramError extends Error {
+  constructor(
+    message: string,
+    /** HTTP-style error code: 403 when the bot was removed, 429 when rate limited. */
+    public code: number,
+    /** Seconds to wait before trying again (429). */
+    public retryAfter?: number,
+    /** The supergroup a basic group was upgraded to. */
+    public migrateTo?: number,
+  ) {
+    super(message);
+  }
+}
+
 async function call(method: string, token: string, body: Record<string, unknown>) {
   const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; description?: string; result?: unknown } | null;
-  if (!json?.ok) throw new Error(`${method}: ${json?.description ?? res.status}`);
+  const json = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    description?: string;
+    error_code?: number;
+    parameters?: { retry_after?: number; migrate_to_chat_id?: number };
+    result?: unknown;
+  } | null;
+  if (!json?.ok) {
+    throw new TelegramError(
+      `${method}: ${json?.description ?? res.status}`,
+      json?.error_code ?? res.status,
+      json?.parameters?.retry_after,
+      json?.parameters?.migrate_to_chat_id,
+    );
+  }
   return json.result;
 }
 
@@ -215,8 +243,15 @@ export function teamChatId() {
 // this bot. After that, go straight to text for a while instead of asking again.
 let widgetsBlockedUntil = 0;
 
-/** Sends a card to `chatId`, or to the team chat when it is omitted. */
-export async function sendTelegramCard(card: TelegramCard, chatId: string | null = teamChatId()) {
+/**
+ * Sends a card to `chatId`, or to the team chat when it is omitted. Failures
+ * are logged, or thrown with `throwErrors` so the caller can act on them.
+ */
+export async function sendTelegramCard(
+  card: TelegramCard,
+  chatId: string | null = teamChatId(),
+  opts: { throwErrors?: boolean } = {},
+) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token || !chatId) return;
   const reply_markup = keyboard(card);
@@ -248,6 +283,7 @@ export async function sendTelegramCard(card: TelegramCard, chatId: string | null
       ...(reply_markup ? { reply_markup } : {}),
     });
   } catch (err) {
+    if (opts.throwErrors) throw err;
     console.error("[portal] telegram failed:", err);
   }
 }

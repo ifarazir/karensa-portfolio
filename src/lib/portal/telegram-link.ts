@@ -49,22 +49,27 @@ export async function botUsername() {
   return username;
 }
 
-let webhookReady = false;
+const WEBHOOK_RECHECK_MS = 60 * 60 * 1000;
+let webhookCheckedAt = 0;
 /**
- * Points the bot's webhook at this deployment, once per process. Skipped
- * unless the site URL is public HTTPS, so a local dev server never takes
- * the webhook away from production.
+ * Points the bot's webhook at this deployment. Checked at most once an hour
+ * rather than once per process, so a webhook changed elsewhere is put back.
+ * Skipped unless the site URL is public HTTPS, so a local dev server never
+ * takes the webhook away from production.
  */
 export async function ensureWebhook() {
-  if (webhookReady) return;
+  if (Date.now() - webhookCheckedAt < WEBHOOK_RECHECK_MS) return;
   const url = siteUrl("/api/telegram/webhook");
   const { protocol, hostname } = new URL(url);
   if (protocol !== "https:" || hostname === "localhost" || !hostname.includes(".")) return;
   // callback_query carries the approve / deny buttons of "sign in with Telegram";
   // my_chat_member tells us the bot was removed from a project's group.
-  const updates = ["message", "callback_query", "my_chat_member"];
+  const needed = ["message", "callback_query", "my_chat_member"];
   const info = await telegramApi<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
-  if (info.url !== url || [...(info.allowed_updates ?? [])].sort().join() !== [...updates].sort().join()) {
+  // Added to what is already subscribed, so updates another feature asked for are kept.
+  const current = info.url === url ? (info.allowed_updates ?? []) : [];
+  const updates = [...new Set([...current, ...needed])];
+  if (info.url !== url || updates.length !== current.length) {
     await telegramApi("setWebhook", {
       url,
       secret_token: webhookSecret(),
@@ -82,7 +87,7 @@ export async function ensureWebhook() {
       ...(l === "en" ? {} : { language_code: l }),
     });
   }
-  webhookReady = true;
+  webhookCheckedAt = Date.now();
 }
 
 /** A fresh one-time link for `userId`; replaces any earlier one. */

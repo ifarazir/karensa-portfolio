@@ -821,6 +821,8 @@
     "untitled": "Untitled group",
     "test": "Send a test message",
     "testSent": "Test message sent to the group.",
+    "testUnlinked": "The bot can no longer post in this group, so the group was disconnected. Connect it again.",
+    "testFailed": "The test message wasn't sent. Try again in a moment.",
     "unlink": "Disconnect",
     "unlinkConfirm": "Disconnect the Telegram group?",
     "unlinkLead": "This project's notifications stop going to the group. The bot stays in the group; remove it in Telegram if you no longer need it.",

@@ -12,6 +12,7 @@ import { cardToPush, sendPush, subscriptionsOf } from "./push";
 import { richTextToPlain } from "./richtext";
 import { sendTelegramCard, teamChatId, type TelegramCard, type Tone } from "./telegram";
 import { baleTeamChatId, sendBaleCard } from "./bale";
+import { sendToGroup } from "./telegram-group";
 
 /**
  * Every notification goes out by email, as a card in the private Telegram
@@ -141,7 +142,8 @@ async function deliver(
   const group = opts.group?.telegramGroupChatId;
   if (card && group && group !== team) {
     const gl: Locale = opts.group?.telegramGroupLocale ?? "fa";
-    await sendTelegramCard(card(gl, tr(gl)), group);
+    const c = card(gl, tr(gl));
+    await sendToGroup(group, (chatId) => sendTelegramCard(c, chatId, { throwErrors: true }));
   }
 }
 
