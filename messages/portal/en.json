@@ -631,7 +631,12 @@
     "loginApprovedShort": "Sign-in approved",
     "loginDenied": "❌ Sign-in denied. Nobody was signed in to your account.",
     "loginExpired": "⚠️ This sign-in request has expired or was already used. Choose “Sign in with Telegram” on the portal's sign-in page again.",
-    "loginNotLinked": "This Telegram isn't linked to a Karensa portal account.\n\nSign in with Google or email first and connect Telegram on your account page. After that you can sign in with Telegram."
+    "loginNotLinked": "This Telegram isn't linked to a Karensa portal account.\n\nSign in with Google or email first and connect Telegram on your account page. After that you can sign in with Telegram.",
+    "groupLinked": "✅ This group is now linked to the “{project}” project on the Karensa portal.\n\nFrom now on the project's notifications, such as new requests, task status changes and messages, are posted here too. The team's internal notes never come here.",
+    "groupLinkExpired": "⚠️ This link has expired or was already used. Create a new one on the project page in the portal.",
+    "groupUnlinked": "🔕 Notifications for the “{project}” project are no longer posted in this group.",
+    "groupTest": "🔔 Test message: notifications for the “{project}” project will look like this here.",
+    "openProject": "Open project"
   },
   "baleBot": {
     "cmdStart": "Link your portal account",
@@ -798,6 +803,32 @@
       "blocked_type": "This file type can't be uploaded.",
       "not_found": "This resource wasn't found.",
       "generic": "Couldn't save. Please try again."
+    }
+  },
+  "projectGroup": {
+    "title": "Project Telegram group",
+    "lead": "Add the Karensa bot to the group you share with the client and this project's notifications go there too. Internal notes never reach the group.",
+    "step1": "Tap “Connect Telegram group” to open Telegram.",
+    "step2": "Pick the group you share with the client and add the bot to it.",
+    "step3": "The bot confirms in the group and this page updates by itself.",
+    "connect": "Connect Telegram group",
+    "relink": "Pick another group",
+    "openTelegram": "Open Telegram",
+    "waiting": "Pick the group in Telegram and add the bot. Waiting for the bot to confirm…",
+    "linkValid": "This link is valid for {minutes} minutes.",
+    "linkedToast": "The Telegram group is now linked to the project.",
+    "linkedSince": "Linked since {date}",
+    "untitled": "Untitled group",
+    "test": "Send a test message",
+    "testSent": "Test message sent to the group.",
+    "unlink": "Disconnect",
+    "unlinkConfirm": "Disconnect the Telegram group?",
+    "unlinkLead": "This project's notifications stop going to the group. The bot stays in the group; remove it in Telegram if you no longer need it.",
+    "unlinked": "Group disconnected.",
+    "notConfigured": "The Telegram bot isn't set up on this server (TELEGRAM_BOT_TOKEN).",
+    "errors": {
+      "telegram_failed": "Couldn't reach Telegram. Try again in a moment.",
+      "generic": "That didn't work. Please try again."
     }
   }
 }

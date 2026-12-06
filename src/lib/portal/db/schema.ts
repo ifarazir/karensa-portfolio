@@ -187,6 +187,17 @@ export const project = pgTable("project", {
   /** Icon file under UPLOAD_DIR, served by /api/portal/projects/[id]/icon. */
   iconKey: text("icon_key"),
   iconType: text("icon_type"),
+  /**
+   * The Telegram group shared with the client, where the bot also posts the
+   * project's client-visible notifications. Linked with a one-time
+   * t.me/<bot>?startgroup=<token> link; see telegram-group.ts.
+   */
+  telegramGroupChatId: text("telegram_group_chat_id"),
+  telegramGroupTitle: text("telegram_group_title"),
+  telegramGroupLocale: text("telegram_group_locale").$type<"fa" | "en">(),
+  telegramGroupLinkedAt: timestamp("telegram_group_linked_at"),
+  telegramGroupLinkToken: text("telegram_group_link_token").unique(),
+  telegramGroupLinkExpiresAt: timestamp("telegram_group_link_expires_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

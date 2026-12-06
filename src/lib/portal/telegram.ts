@@ -5,8 +5,8 @@ import { escapeHtml } from "./email";
 /**
  * Team alerts in Telegram. Each alert is a card: sent as an HTML widget
  * (Bot API 10.4 sendWidget) with link buttons under it. Widgets only reach a
- * private chat with the bot in production, so any failure falls back to a
- * formatted text message with the same data and buttons.
+ * private chat with the bot in production, so groups get, and any failure
+ * falls back to, a formatted text message with the same data and buttons.
  */
 
 export type Tone = "neutral" | "info" | "warn" | "danger" | "success";
@@ -221,7 +221,8 @@ export async function sendTelegramCard(card: TelegramCard, chatId: string | null
   if (!token || !chatId) return;
   const reply_markup = keyboard(card);
 
-  const html = Date.now() > widgetsBlockedUntil ? fittedWidget(card) : null;
+  // Widgets only work in private chats; group ids are negative.
+  const html = Date.now() > widgetsBlockedUntil && !chatId.startsWith("-") ? fittedWidget(card) : null;
   if (html) {
     try {
       await call("sendWidget", token, {

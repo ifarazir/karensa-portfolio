@@ -17,7 +17,8 @@ import { baleTeamChatId, sendBaleCard } from "./bale";
  * Every notification goes out by email, as a card in the private Telegram
  * and Bale chats of people who linked those bots, and as a web push to every
  * device they turned it on for (account page), in their own language. A few
- * events also post to the team's chats (TELEGRAM_CHAT_ID, BALE_CHAT_ID).
+ * events also post to the team's chats (TELEGRAM_CHAT_ID, BALE_CHAT_ID), and
+ * whatever the client may see also goes to the project's Telegram group.
  */
 
 type Recipient = Pick<User, "id" | "email" | "name" | "locale" | "telegramChatId" | "baleChatId">;
@@ -102,13 +103,15 @@ const projectUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/projects/${i
  * Sends each recipient their email and, if they set them up, their Telegram
  * and Bale cards and a push to each of their devices.
  * `team` also posts the card (in Persian) to the team chats; a recipient whose
- * own chat is a team chat then isn't sent it twice.
+ * own chat is a team chat then isn't sent it twice. `group` posts it to that
+ * project's Telegram group, in the group's language: pass it only for events
+ * the client may see.
  */
 async function deliver(
   list: Recipient[],
   email: ((r: Recipient, l: Locale, t: T) => Promise<void>) | null,
   card: ((l: Locale, t: T) => TelegramCard) | null,
-  opts: { team?: boolean } = {},
+  opts: { team?: boolean; group?: Project } = {},
 ) {
   const team = opts.team ? teamChatId() : null;
   const baleTeam = opts.team ? baleTeamChatId() : null;
@@ -134,6 +137,11 @@ async function deliver(
   if (card && (team || baleTeam)) {
     const c = card("fa", tr("fa"));
     await Promise.all([team && sendTelegramCard(c, team), baleTeam && sendBaleCard(c, baleTeam)]);
+  }
+  const group = opts.group?.telegramGroupChatId;
+  if (card && group && group !== team) {
+    const gl: Locale = opts.group?.telegramGroupLocale ?? "fa";
+    await sendTelegramCard(card(gl, tr(gl)), group);
   }
 }
 
@@ -275,7 +283,7 @@ export async function notifyNewRequest(req: Request, project: Project, actor: Us
         facts: [person(t, "createdBy", actor.name), { ...now(l, t), value: fmtDate(req.createdAt, l, true) }],
         section: { icon: "📄", label: t("telegram.description"), text: richTextToPlain(req.description) },
       }),
-    { team: true },
+    { team: true, group: project },
   );
 }
 
@@ -314,6 +322,7 @@ export async function notifyRoundSent(
           text: [message, round.questions.map((q) => `• ${q.label}`).join("\n")].filter(Boolean).join("\n\n"),
         },
       }),
+    { group: project },
   );
 }
 
@@ -356,7 +365,7 @@ export async function notifyRoundAnswered(
         },
       });
     },
-    { team: true },
+    { team: true, group: project },
   );
 }
 
@@ -403,6 +412,7 @@ export async function notifyRequestDecision(
       }
       return card;
     },
+    { group: project },
   );
 }
 
@@ -456,6 +466,7 @@ export async function notifyRequestEdited(
           text: [...changeLines(t, changes), ...(reason ? ["", `💬 ${reason}`] : [])].join("\n"),
         },
       }),
+    { group: project },
   );
 }
 
@@ -498,6 +509,7 @@ export async function notifyRequestMerged(
           text: [t("email.mergedBody", vars(l)), ...(reason ? ["", `💬 ${reason}`] : [])].join("\n"),
         },
       }),
+    { group: project },
   );
 }
 
@@ -531,6 +543,7 @@ export async function notifyTaskStatus(
         facts: [person(t, "by", actor.name), now(l, t)],
         section: note ? { icon: "💬", label: t("telegram.note"), text: note } : undefined,
       }),
+    { group: project },
   );
 }
 
@@ -578,7 +591,7 @@ export async function notifyTaskReview(
         facts: [person(t, "by", actor.name), now(l, t)],
         section: text ? { icon: "🛠️", label: t("telegram.changes"), text } : undefined,
       }),
-    { team: true },
+    { team: true, group: project },
   );
 }
 
@@ -655,7 +668,7 @@ export async function notifyComment(
         facts: [person(t, "sender", actor.name), now(l, t)],
         section: body ? { icon: "💬", label: t("telegram.message"), text: body } : undefined,
       }),
-    // The team chat keeps its old feed: client messages only.
-    { team: !fromTeam && !internal },
+    // The team chat keeps its old feed: client messages only. Internal notes never reach the client's group.
+    { team: !fromTeam && !internal, group: internal ? undefined : project },
   );
 }

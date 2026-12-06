@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { Columns3, FolderGit2, List, MailPlus, Plus, UserMinus, UserPlus, Users } from "lucide-react";
+import { BellRing, Columns3, FolderGit2, List, MailPlus, Plus, Unlink, UserMinus, UserPlus, Users } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
+import GroupConnect from "@/components/portal/GroupConnect";
 import LogoPicker from "@/components/portal/LogoPicker";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
 import { AddResource, ResourceList } from "@/components/portal/Resources";
@@ -24,10 +25,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { asLocale, isTeam, requireProjectView, requireUser, type Locale } from "@/lib/portal/access";
 import { addProjectMember, inviteUser, removeProjectMember, updateProject } from "@/lib/portal/actions/admin";
 import { updateTaskStatus } from "@/lib/portal/actions/tasks";
+import { disconnectTelegramGroup, sendTelegramGroupTest } from "@/lib/portal/actions/telegram-group";
 import { db, schema } from "@/lib/portal/db";
 import { PRIORITIES, PROJECT_STATUSES, TASK_STATUSES } from "@/lib/portal/db/schema";
 import { fmtDate, fmtNum } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
+import { telegramConfigured } from "@/lib/portal/telegram-link";
 import {
   brandOptions,
   listRequests,
@@ -178,7 +181,16 @@ export default async function ProjectPage({
       )}
       {tab === "members" && (
         <Suspense key="members" fallback={<MembersSkeleton />}>
-          <MembersTab projectId={projectId} locale={locale} admin={admin} />
+          <MembersTab
+            projectId={projectId}
+            locale={locale}
+            admin={admin}
+            group={
+              access.canManage
+                ? { chatId: project.telegramGroupChatId, title: project.telegramGroupTitle, linkedAt: project.telegramGroupLinkedAt }
+                : null
+            }
+          />
         </Suspense>
       )}
       {tab === "settings" && admin && (
@@ -471,7 +483,88 @@ async function ResourcesTab({
   );
 }
 
-async function MembersTab({ projectId, locale, admin }: { projectId: string; locale: Locale; admin: boolean }) {
+type GroupInfo = { chatId: string | null; title: string | null; linkedAt: Date | null };
+
+/** The project's Telegram group, for the people who manage the project. */
+async function TelegramGroupCard({ projectId, locale, group }: { projectId: string; locale: Locale; group: GroupInfo }) {
+  const t = await getTranslations({ locale, namespace: "portal" });
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">{t("projectGroup.title")}</CardTitle>
+        <CardDescription className="leading-6">{t("projectGroup.lead")}</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {!telegramConfigured() ? (
+          <p className="text-sm text-muted-foreground">{t("projectGroup.notConfigured")}</p>
+        ) : group.chatId ? (
+          <>
+            <div className="flex items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <Users className="size-4" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium" dir="auto">{group.title ?? t("projectGroup.untitled")}</p>
+                {group.linkedAt && (
+                  <p className="text-xs text-muted-foreground">{t("projectGroup.linkedSince", { date: fmtDate(group.linkedAt, locale) })}</p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <ActionButton
+                action={sendTelegramGroupTest}
+                fields={{ locale, projectId }}
+                successText={t("projectGroup.testSent")}
+                trigger={{ label: t("projectGroup.test"), icon: <BellRing aria-hidden />, variant: "outline", size: "sm" }}
+              />
+              <GroupConnect projectId={projectId} locale={locale} relink />
+              <ActionButton
+                action={disconnectTelegramGroup}
+                fields={{ locale, projectId }}
+                successText={t("projectGroup.unlinked")}
+                trigger={{
+                  label: t("projectGroup.unlink"),
+                  icon: <Unlink aria-hidden />,
+                  variant: "ghost",
+                  size: "sm",
+                  className: "text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
+                }}
+                confirm={{
+                  title: t("projectGroup.unlinkConfirm"),
+                  description: t("projectGroup.unlinkLead"),
+                  confirmLabel: t("projectGroup.unlink"),
+                  cancelLabel: t("common.cancel"),
+                  destructive: true,
+                }}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <ol className={cn("grid gap-1 ps-5 text-sm leading-6 text-muted-foreground", locale === "fa" ? "list-[persian]" : "list-decimal")}>
+              <li>{t("projectGroup.step1")}</li>
+              <li>{t("projectGroup.step2")}</li>
+              <li>{t("projectGroup.step3")}</li>
+            </ol>
+            <GroupConnect projectId={projectId} locale={locale} />
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+async function MembersTab({
+  projectId,
+  locale,
+  admin,
+  group,
+}: {
+  projectId: string;
+  locale: Locale;
+  admin: boolean;
+  group: GroupInfo | null;
+}) {
   const t = await getTranslations({ locale, namespace: "portal" });
   const members = await projectMembers(projectId);
   const clients = members.filter((m) => m.role === "client");
@@ -486,7 +579,7 @@ async function MembersTab({ projectId, locale, admin }: { projectId: string; loc
       ).filter((u) => u.role !== "admin" && !members.some((m) => m.id === u.id))
     : [];
 
-  const group = (title: string, list: typeof members) => (
+  const section = (title: string, list: typeof members) => (
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base">{title}</CardTitle>
@@ -605,10 +698,11 @@ async function MembersTab({ projectId, locale, admin }: { projectId: string; loc
         <Empty icon={Users}>{t("project.noMembers")}</Empty>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {group(t("project.teamMembers"), teamMembers)}
-          {group(t("project.clientMembers"), clients)}
+          {section(t("project.teamMembers"), teamMembers)}
+          {section(t("project.clientMembers"), clients)}
         </div>
       )}
+      {group && <TelegramGroupCard projectId={projectId} locale={locale} group={group} />}
     </div>
   );
 }

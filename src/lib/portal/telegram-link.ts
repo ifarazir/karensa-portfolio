@@ -60,8 +60,9 @@ export async function ensureWebhook() {
   const url = siteUrl("/api/telegram/webhook");
   const { protocol, hostname } = new URL(url);
   if (protocol !== "https:" || hostname === "localhost" || !hostname.includes(".")) return;
-  // callback_query carries the approve / deny buttons of "sign in with Telegram".
-  const updates = ["message", "callback_query"];
+  // callback_query carries the approve / deny buttons of "sign in with Telegram";
+  // my_chat_member tells us the bot was removed from a project's group.
+  const updates = ["message", "callback_query", "my_chat_member"];
   const info = await telegramApi<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
   if (info.url !== url || [...(info.allowed_updates ?? [])].sort().join() !== [...updates].sort().join()) {
     await telegramApi("setWebhook", {
