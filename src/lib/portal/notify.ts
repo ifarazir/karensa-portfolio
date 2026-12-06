@@ -206,7 +206,7 @@ export async function notifyInvite(opts: {
     paragraphs: [t("email.inviteBody", { inviter: opts.inviterName })],
     cta: { label: t("email.inviteCta"), url: siteUrl(`/${opts.locale}/portal/invite/${opts.token}`) },
     footnote: t("email.inviteFoot"),
-  });
+  }, { transactional: true });
 }
 
 export async function notifyAddedToProject(u: Pick<User, "id">, project: Project) {

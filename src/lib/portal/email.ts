@@ -38,7 +38,29 @@ type EmailContent = {
   footnote?: string;
 };
 
-function render({ locale, heading, paragraphs, quote, cta, footnote }: EmailContent) {
+const REPLY_TO = process.env.EMAIL_REPLY_TO ?? "Karensa Studio <info@karensastudio.com>";
+
+/** Address that List-Unsubscribe requests go to; the team handles them by hand. */
+const UNSUBSCRIBE_MAILTO = "info@karensastudio.com";
+
+/** Who sent this and why, so the recipient (and spam filters) can place it. */
+function footer(locale: Locale) {
+  const site = siteUrl().replace(/^https?:\/\//, "");
+  return locale === "fa"
+    ? `این ایمیل را استودیو کارنسا (${site}) فرستاده، چون در پنل مشتریان ما حساب دارید یا به آن دعوت شده‌اید.`
+    : `Sent by Karensa Studio (${site}) because you have, or were invited to, an account on our client portal.`;
+}
+
+function renderText({ locale, heading, paragraphs, quote, cta, footnote }: EmailContent) {
+  const parts = [heading, ...paragraphs];
+  if (quote) parts.push(quote);
+  if (cta) parts.push(`${cta.label}:\n${cta.url}`);
+  if (footnote) parts.push(footnote);
+  parts.push("—", footer(locale));
+  return parts.join("\n\n");
+}
+
+function render({ locale, heading, paragraphs, quote, cta, footnote }: EmailContent, subject: string) {
   const rtl = locale === "fa";
   const dir = rtl ? "rtl" : "ltr";
   const align = rtl ? "right" : "left";
@@ -66,18 +88,35 @@ function render({ locale, heading, paragraphs, quote, cta, footnote }: EmailCont
     ? `<p style="margin:18px 0 0;font-size:12px;line-height:1.7;color:#8a8178">${escapeHtml(footnote)}</p>`
     : "";
 
-  return `<!doctype html><html lang="${locale}" dir="${dir}"><body style="margin:0;background:#f5f2ec;font-family:${font}">
+  return `<!doctype html><html lang="${locale}" dir="${dir}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(subject)}</title>
+</head><body style="margin:0;background:#f5f2ec;font-family:${font}">
 <div style="max-width:560px;margin:0 auto;padding:32px 16px" dir="${dir}">
   <p style="margin:0 0 16px;font-size:13px;font-weight:bold;color:#1c1917;text-align:${align}">${brand}</p>
   <div style="background:#ffffff;border:1px solid #e2dcd2;border-radius:12px;padding:28px 24px;text-align:${align}">
     <h1 style="margin:0 0 16px;font-size:19px;line-height:1.5;color:#1c1917">${escapeHtml(heading)}</h1>
     ${body}${quoteHtml}${button}${foot}
   </div>
+  <p style="margin:16px 4px 0;font-size:11px;line-height:1.7;color:#8a8178;text-align:${align}">${escapeHtml(footer(locale))}</p>
 </div></body></html>`;
 }
 
-export async function sendEmail(to: string, subject: string, content: EmailContent) {
-  const html = render(content);
+export async function sendEmail(
+  to: string,
+  subject: string,
+  content: EmailContent,
+  /**
+   * `transactional`: something the recipient asked for or must act on (an
+   * invitation, a password reset). It gets no List-Unsubscribe header.
+   */
+  opts: { transactional?: boolean } = {},
+) {
+  const html = render(content, subject);
+  const text = renderText(content);
+  const headers: Record<string, string> = opts.transactional
+    ? {}
+    : { "List-Unsubscribe": `<mailto:${UNSUBSCRIBE_MAILTO}?subject=unsubscribe>` };
   const from = process.env.EMAIL_FROM ?? "Karensa Studio <portal@karensastudio.com>";
   const api = client();
 
@@ -90,7 +129,7 @@ export async function sendEmail(to: string, subject: string, content: EmailConte
   }
 
   try {
-    const { error } = await api.emails.send({ from, to, subject, html });
+    const { error } = await api.emails.send({ from, to, subject, html, text, replyTo: REPLY_TO, headers });
     if (error) console.error("[portal-email] Resend error:", error);
   } catch (err) {
     // Email failures must never break the action that triggered them.

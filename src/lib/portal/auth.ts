@@ -125,7 +125,7 @@ export const auth = betterAuth({
         footnote: fa
           ? "این لینک تا یک ساعت کار می‌کند. اگر این درخواست را شما نداده‌اید، این ایمیل را نادیده بگیرید."
           : "This link works for one hour. If you didn't ask for this, you can ignore this email.",
-      });
+      }, { transactional: true });
     },
   },
   socialProviders: google,
