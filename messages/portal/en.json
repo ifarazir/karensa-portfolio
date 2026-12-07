@@ -763,6 +763,7 @@
       "site": "Site or environment",
       "design": "Design",
       "docs": "Docs",
+      "access": "Access (1Password)",
       "file": "File",
       "other": "Other"
     },
@@ -781,6 +782,7 @@
       "site": "Sites and environments",
       "design": "Design",
       "docs": "Docs",
+      "access": "Access",
       "file": "Files",
       "other": "Other"
     },
@@ -802,7 +804,51 @@
       "too_large": "The file is larger than the upload limit.",
       "blocked_type": "This file type can't be uploaded.",
       "not_found": "This resource wasn't found.",
-      "generic": "Couldn't save. Please try again."
+      "generic": "Couldn't save. Please try again.",
+      "op_pick": "Pick an item from 1Password.",
+      "op_missing": "This item is no longer in 1Password. Open the list again.",
+      "op_unavailable": "Couldn't reach 1Password. Try again in a moment."
+    },
+    "op": {
+      "add": "From 1Password",
+      "addTitle": "Resource from 1Password",
+      "addLead": "Pick an item from the studio vault. No secret is stored in the portal: whoever opens the resource gets a one-day 1Password link that only opens for their own email.",
+      "pick": "1Password item",
+      "search": "Search items",
+      "loading": "Reading items from 1Password…",
+      "loadFailed": "Couldn't read the 1Password items. Check the service account connection.",
+      "emptyVault": "The studio vault in 1Password is empty. Create the item there first.",
+      "noMatch": "No item matches that.",
+      "linked": "Linked to a 1Password item. To link another item, delete this resource and add it again.",
+      "titleHint": "Leave empty to use the item's title in 1Password.",
+      "internalHint": "Untick to let the client get a secure link for themselves too.",
+      "hint": "One-day secure link; 1Password emails you a code to confirm.",
+      "lastShared": "Last link: {name}, {date}",
+      "opened": "The secure link opened in a new tab.",
+      "errors": {
+        "generic": "This resource isn't available.",
+        "unavailable": "Couldn't reach 1Password. Try again in a moment.",
+        "policy": "The 1Password account's sharing settings don't allow this link.",
+        "missing": "This item is no longer in 1Password. Let the Karensa team know so they can fix the resource."
+      },
+      "category": {
+        "Login": "Login",
+        "Password": "Password",
+        "ApiCredentials": "API key",
+        "Database": "Database",
+        "Server": "Server",
+        "SshKey": "SSH key",
+        "SecureNote": "Secure note",
+        "Email": "Email account",
+        "SoftwareLicense": "Software license",
+        "Router": "Router",
+        "CreditCard": "Card",
+        "BankAccount": "Bank account",
+        "Document": "Document",
+        "Identity": "Identity",
+        "Membership": "Membership",
+        "other": "Item"
+      }
     }
   },
   "projectGroup": {

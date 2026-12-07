@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { auth } from "./auth";
 import { db, schema } from "./db";
-import type { User } from "./db/schema";
+import type { Resource, User } from "./db/schema";
 
 export type Locale = "fa" | "en";
 
@@ -68,6 +68,24 @@ export async function requireProjectManage(u: User, projectId: string) {
   const access = await projectAccess(u, projectId);
   if (!access.canManage) notFound();
   return access;
+}
+
+/**
+ * Whether `u` sees a resource: through its project, or for a brand resource
+ * through a project of that brand they belong to. Internal ones are the team's.
+ */
+export async function canViewResource(u: User, r: Pick<Resource, "projectId" | "brandId" | "internal">) {
+  if (r.internal && !isTeam(u)) return false;
+  if (r.projectId) return (await projectAccess(u, r.projectId)).canView;
+  if (!r.brandId) return false;
+  if (u.role === "admin") return true;
+  const [member] = await db
+    .select({ id: schema.project.id })
+    .from(schema.project)
+    .innerJoin(schema.projectMember, eq(schema.projectMember.projectId, schema.project.id))
+    .where(and(eq(schema.project.brandId, r.brandId), eq(schema.projectMember.userId, u.id)))
+    .limit(1);
+  return Boolean(member);
 }
 
 /** Project ids the user can see; null means all (admin). */

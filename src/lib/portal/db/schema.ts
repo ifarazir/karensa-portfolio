@@ -492,7 +492,7 @@ export const attachment = pgTable(
   ],
 );
 
-export const RESOURCE_KINDS = ["repo", "site", "design", "docs", "file", "other"] as const;
+export const RESOURCE_KINDS = ["repo", "site", "design", "docs", "access", "file", "other"] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 
 /**
@@ -519,6 +519,16 @@ export const resource = pgTable(
     fileType: text("file_type"),
     fileSize: integer("file_size"),
     internal: boolean("internal").notNull().default(false),
+    /**
+     * A 1Password item (kind "access"). Only its ids are kept here, never a
+     * secret: people get a short-lived 1Password share link made on request.
+     */
+    opVaultId: text("op_vault_id"),
+    opItemId: text("op_item_id"),
+    opCategory: text("op_category"),
+    /** Who last asked for a share link, and when. */
+    opSharedAt: timestamp("op_shared_at"),
+    opSharedById: text("op_shared_by_id").references(() => user.id, { onDelete: "set null" }),
     createdById: text("created_by_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

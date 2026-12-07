@@ -78,6 +78,13 @@
       "when": 1796597689653,
       "tag": "0010_project_telegram_group_link_locale",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796619890505,
+      "tag": "0011_resource_onepassword",
+      "breakpoints": true
     }
   ]
 }

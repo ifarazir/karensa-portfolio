@@ -8,6 +8,7 @@ import {
   Github,
   Gitlab,
   Globe,
+  KeyRound,
   Link2,
   Lock,
   Paperclip,
@@ -18,17 +19,22 @@ import {
 } from "lucide-react";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
 import FileInput from "@/components/portal/FileInput";
+import OnePasswordOpen from "@/components/portal/OnePasswordOpen";
+import OnePasswordPicker from "@/components/portal/OnePasswordPicker";
 import { Badge, Field } from "@/components/portal/ui";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Locale } from "@/lib/portal/access";
+import { getCurrentUser, type Locale } from "@/lib/portal/access";
 import { deleteResource, saveResource } from "@/lib/portal/actions/resources";
+import { db, schema } from "@/lib/portal/db";
 import { RESOURCE_KINDS, type Resource, type ResourceKind } from "@/lib/portal/db/schema";
-import { fmtNum, fmtSize } from "@/lib/portal/format";
+import { fmtDate, fmtNum, fmtSize } from "@/lib/portal/format";
+import { onePasswordConfigured } from "@/lib/portal/onepassword";
 import { displayUrl, providerName, providerOf, type Provider } from "@/lib/portal/resources";
+import { eq } from "drizzle-orm";
 
 export type ResourceOwner = { projectId: string } | { brandId: string };
 
@@ -37,6 +43,7 @@ const KIND_ICON: Record<ResourceKind, LucideIcon> = {
   site: Globe,
   design: Figma,
   docs: BookOpen,
+  access: KeyRound,
   file: FileText,
   other: Link2,
 };
@@ -53,10 +60,10 @@ function fileHref(r: Pick<Resource, "id">) {
   return `/api/portal/resources/${r.id}/file`;
 }
 
-/** "Add resource" button and dialog. */
+/** "Add resource" button and dialog, plus "From 1Password" for admins when a service account is set up. */
 export async function AddResource({ owner, locale }: { owner: ResourceOwner; locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "portal" });
-  return (
+  const link = (
     <FormDialog
       trigger={{ label: t("resource.add"), icon: <Plus aria-hidden /> }}
       title={t("resource.addTitle")}
@@ -71,6 +78,27 @@ export async function AddResource({ owner, locale }: { owner: ResourceOwner; loc
       <ResourceFields locale={locale} owner={owner} idPrefix="rn" />
     </FormDialog>
   );
+  if (!onePasswordConfigured() || (await getCurrentUser())?.role !== "admin") return link;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <FormDialog
+        trigger={{ label: t("resource.op.add"), icon: <KeyRound aria-hidden />, variant: "outline" }}
+        title={t("resource.op.addTitle")}
+        description={t("resource.op.addLead")}
+        action={saveResource}
+        errorNs="portal.resource.errors"
+        successTexts={{ added: t("resource.added") }}
+        submitLabel={t("common.add")}
+        cancelLabel={t("common.cancel")}
+        wide
+      >
+        <input type="hidden" name="source" value="1password" />
+        <OnePasswordPicker />
+        <ResourceFields locale={locale} owner={owner} idPrefix="rop" onePassword />
+      </FormDialog>
+      {link}
+    </div>
+  );
 }
 
 async function ResourceFields({
@@ -78,11 +106,14 @@ async function ResourceFields({
   owner,
   resource,
   idPrefix,
+  onePassword = Boolean(resource?.opItemId),
 }: {
   locale: Locale;
   owner?: ResourceOwner;
   resource?: Resource;
   idPrefix: string;
+  /** A 1Password item: no link, kind or file, and team-only unless unticked. */
+  onePassword?: boolean;
 }) {
   const t = await getTranslations({ locale, namespace: "portal.resource" });
   const optional = (await getTranslations({ locale, namespace: "portal.common" }))("optional");
@@ -99,6 +130,14 @@ async function ResourceFields({
         <input type="hidden" name="brandId" value={owner.brandId} />
       ) : null}
 
+      {onePassword ? (
+        resource && (
+          <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+            <KeyRound className="size-4 shrink-0" aria-hidden />
+            {t("op.linked")}
+          </div>
+        )
+      ) : (
       <Field label={t("url")} htmlFor={id("url")} hint={t("urlHint")}>
         <Input
           id={id("url")}
@@ -112,18 +151,26 @@ async function ResourceFields({
           autoFocus={!resource}
         />
       </Field>
-      <Field label={t("titleField")} htmlFor={id("title")} optional={optional} hint={t("titleHint")}>
+      )}
+      <Field
+        label={t("titleField")}
+        htmlFor={id("title")}
+        optional={optional}
+        hint={onePassword ? t("op.titleHint") : t("titleHint")}
+      >
         <Input id={id("title")} name="title" maxLength={160} dir="auto" defaultValue={resource?.title ?? ""} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t("kindField")} htmlFor={id("kind")}>
-          <NativeSelect id={id("kind")} name="kind" defaultValue={resource?.kind ?? ""}>
-            <option value="">{t("detect")}</option>
-            {RESOURCE_KINDS.map((k) => (
-              <option key={k} value={k}>{t(`kind.${k}`)}</option>
-            ))}
-          </NativeSelect>
-        </Field>
+      <div className={onePassword ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
+        {!onePassword && (
+          <Field label={t("kindField")} htmlFor={id("kind")}>
+            <NativeSelect id={id("kind")} name="kind" defaultValue={resource?.kind ?? ""}>
+              <option value="">{t("detect")}</option>
+              {RESOURCE_KINDS.filter((k) => k !== "access").map((k) => (
+                <option key={k} value={k}>{t(`kind.${k}`)}</option>
+              ))}
+            </NativeSelect>
+          </Field>
+        )}
         <Field label={t("label")} htmlFor={id("label")} optional={optional} hint={t("labelHint")}>
           <Input id={id("label")} name="label" maxLength={60} list={id("labels")} dir="auto" defaultValue={resource?.label ?? ""} />
           <datalist id={id("labels")}>
@@ -136,7 +183,7 @@ async function ResourceFields({
       <Field label={t("note")} htmlFor={id("note")} optional={optional}>
         <Textarea id={id("note")} name="note" rows={2} maxLength={1000} dir="auto" defaultValue={resource?.note ?? ""} />
       </Field>
-      {resource?.fileName && (
+      {!onePassword && resource?.fileName && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2 text-sm">
           <span className="flex min-w-0 items-center gap-2">
             <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -148,10 +195,15 @@ async function ResourceFields({
           </span>
         </div>
       )}
-      <FileInput name="file" id={id("file")} locale={locale} label={resource?.fileName ? t("replaceFile") : t("file")} />
-      <div className="flex items-center gap-2">
-        <Checkbox id={id("internal")} name="internal" defaultChecked={resource?.internal ?? false} />
-        <Label htmlFor={id("internal")} className="font-normal">{t("internal")}</Label>
+      {!onePassword && (
+        <FileInput name="file" id={id("file")} locale={locale} label={resource?.fileName ? t("replaceFile") : t("file")} />
+      )}
+      <div className="grid gap-1.5">
+        <div className="flex items-center gap-2">
+          <Checkbox id={id("internal")} name="internal" defaultChecked={resource?.internal ?? onePassword} />
+          <Label htmlFor={id("internal")} className="font-normal">{t("internal")}</Label>
+        </div>
+        {onePassword && <p className="ps-6 text-xs leading-5 text-muted-foreground">{t("op.internalHint")}</p>}
       </div>
     </>
   );
@@ -206,28 +258,41 @@ async function ResourceItem({ r, locale, manage }: { r: Resource; locale: Locale
   const provider = providerOf(r.url);
   const Icon = provider ? PROVIDER_ICON[provider] : KIND_ICON[r.kind];
   const href = r.url ?? fileHref(r);
-  const sub = r.url
-    ? [provider ? providerName(provider) : null, displayUrl(r.url)].filter(Boolean).join(" · ")
-    : r.fileSize != null
-      ? fmtSize(r.fileSize, locale)
-      : null;
+  const op = Boolean(r.opItemId);
+  const opCategory = r.opCategory && t.has(`resource.op.category.${r.opCategory}`) ? r.opCategory : "other";
+  const sub = op
+    ? `1Password · ${t(`resource.op.category.${opCategory}`)}`
+    : r.url
+      ? [provider ? providerName(provider) : null, displayUrl(r.url)].filter(Boolean).join(" · ")
+      : r.fileSize != null
+        ? fmtSize(r.fileSize, locale)
+        : null;
+  // The team sees who last took a link; clients see what clicking does.
+  const [sharedBy] =
+    op && manage && r.opSharedById
+      ? await db.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, r.opSharedById))
+      : [];
+  // 1Password resources are edited by admins only (see saveResource).
+  const canEdit = !op || (await getCurrentUser())?.role === "admin";
+  const mainClass =
+    "res-main min-w-0 truncate text-start text-sm font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring";
 
   return (
-    <li className="relative flex min-w-0 items-start gap-3 rounded-lg border bg-card p-3 shadow-sm transition-colors has-[a.res-main:hover]:bg-accent/40">
+    <li className="relative flex min-w-0 items-start gap-3 rounded-lg border bg-card p-3 shadow-sm transition-colors has-[.res-main:hover]:bg-accent/40">
       <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted/50">
         <Icon className="size-5" aria-hidden />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="res-main min-w-0 truncate text-sm font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-            dir="auto"
-          >
-            {r.title}
-          </a>
+          {op ? (
+            <OnePasswordOpen resourceId={r.id} className={mainClass}>
+              <span dir="auto">{r.title}</span>
+            </OnePasswordOpen>
+          ) : (
+            <a href={href} target="_blank" rel="noopener noreferrer" className={mainClass} dir="auto">
+              {r.title}
+            </a>
+          )}
           {r.label && <Badge tone="blue">{r.label}</Badge>}
           {r.internal && (
             <Badge tone="amber" className="gap-1">
@@ -246,6 +311,13 @@ async function ResourceItem({ r, locale, manage }: { r: Resource; locale: Locale
             {r.note}
           </p>
         )}
+        {op && (
+          <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+            {r.opSharedAt && manage
+              ? t("resource.op.lastShared", { name: sharedBy?.name ?? "—", date: fmtDate(r.opSharedAt, locale, true) })
+              : t("resource.op.hint")}
+          </p>
+        )}
         {r.url && r.fileName && (
           <a
             href={fileHref(r)}
@@ -260,6 +332,7 @@ async function ResourceItem({ r, locale, manage }: { r: Resource; locale: Locale
       </div>
       {manage && (
         <div className="relative z-10 -my-1 -me-1 flex shrink-0 items-center">
+          {canEdit && (
           <FormDialog
             trigger={{
               label: <span className="sr-only">{t("resource.edit", { title: r.title })}</span>,
@@ -278,6 +351,7 @@ async function ResourceItem({ r, locale, manage }: { r: Resource; locale: Locale
           >
             <ResourceFields locale={locale} resource={r} idPrefix={`re-${r.id.slice(0, 8)}`} />
           </FormDialog>
+          )}
           <ActionButton
             action={deleteResource}
             fields={{ locale, resourceId: r.id }}

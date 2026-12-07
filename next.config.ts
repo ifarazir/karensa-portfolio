@@ -7,6 +7,9 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 const nextConfig: NextConfig = {
   // Self-contained server bundle for the Docker image (Dokploy).
   output: 'standalone',
+  // The 1Password SDK loads a WebAssembly core from its own folder at run time.
+  serverExternalPackages: ['@1password/sdk', '@1password/sdk-core'],
+  outputFileTracingIncludes: { '/**': ['./node_modules/@1password/sdk-core/nodejs/core_bg.wasm'] },
   experimental: {
     // Portal forms upload attachments through server actions (default limit is 1 MB).
     // ActionForm checks the total file size against the same limit before submitting.
