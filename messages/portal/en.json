@@ -878,5 +878,13 @@
       "telegram_failed": "Couldn't reach Telegram. Try again in a moment.",
       "generic": "That didn't work. Please try again."
     }
+  },
+  "errorPage": {
+    "title": "This page didn't load",
+    "lead": "Something went wrong and we've been told about it. Try again; if it still fails, reload the page.",
+    "retry": "Try again",
+    "reload": "Reload page",
+    "home": "Dashboard",
+    "code": "Error code"
   }
 }
