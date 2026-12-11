@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { Plus } from "lucide-react";
 import { FormDialog } from "@/components/portal/dialogs";
+import Lightbox from "@/components/portal/Lightbox";
 import ProjectFields from "@/components/portal/ProjectFields";
 import AppSidebar from "@/components/portal/shell/AppSidebar";
 import NavProgress from "@/components/portal/shell/NavProgress";
@@ -83,6 +84,7 @@ export default async function AppLayout({
         />
         <SidebarInset className="min-w-0">{children}</SidebarInset>
       </SidebarProvider>
+      <Lightbox />
     </Providers>
   );
 }

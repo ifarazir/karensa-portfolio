@@ -226,6 +226,9 @@
   .rich-text img {
     @apply mx-auto block h-auto max-w-full rounded-md border;
   }
+  .rich-text:not(.ProseMirror) img:not(a img) {
+    @apply cursor-zoom-in;
+  }
   .rich-text img.ProseMirror-selectednode {
     @apply ring-2 ring-ring ring-offset-2 ring-offset-background;
   }

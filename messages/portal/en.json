@@ -722,6 +722,16 @@
       "bale_failed": "Couldn't reach Bale. Try again in a moment."
     }
   },
+  "lightbox": {
+    "title": "Image viewer",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "reset": "Fit to screen",
+    "original": "Open original",
+    "close": "Close",
+    "next": "Next image",
+    "prev": "Previous image"
+  },
   "datePicker": {
     "pick": "Pick a date",
     "today": "Today",

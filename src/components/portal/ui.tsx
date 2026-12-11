@@ -162,31 +162,68 @@ export function DetailRow({ label, children }: { label: React.ReactNode; childre
   );
 }
 
-export function FileList({
-  files,
-  locale,
-}: {
-  files: { id: string; fileName: string; size: number }[];
-  locale: Locale;
-}) {
+const IMAGE_MIME = /^image\/(png|jpe?g|gif|webp|avif)$/i;
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif)$/i;
+
+type ListedFile = { id: string; fileName: string; size: number; mimeType?: string | null };
+
+/** Image formats the file route serves inline, so they can show as thumbnails. */
+export function isImageFile(f: ListedFile) {
+  return f.mimeType ? IMAGE_MIME.test(f.mimeType) : IMAGE_EXT.test(f.fileName);
+}
+
+/** Attachments: images as thumbnails that open in the lightbox, other files as chips. */
+export function FileList({ files, locale }: { files: ListedFile[]; locale: Locale }) {
   if (files.length === 0) return null;
+  const images = files.filter(isImageFile);
+  const others = files.filter((f) => !isImageFile(f));
   return (
-    <ul className="flex flex-wrap gap-2">
-      {files.map((f) => (
-        <li key={f.id}>
-          <a
-            href={`/api/portal/files/${f.id}`}
-            target="_blank"
-            rel="noopener"
-            className="inline-flex h-8 max-w-[18rem] items-center gap-2 rounded-md border bg-background px-2.5 text-xs shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <Paperclip className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="truncate" dir="auto">{f.fileName}</span>
-            <span className="shrink-0 text-muted-foreground">{fmtSize(f.size, locale)}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2" data-lightbox-group>
+      {images.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {images.map((f) => (
+            <li key={f.id}>
+              <a
+                href={`/api/portal/files/${f.id}`}
+                target="_blank"
+                rel="noopener"
+                data-lightbox={f.fileName}
+                title={`${f.fileName} · ${fmtSize(f.size, locale)}`}
+                className="group block size-20 overflow-hidden rounded-md border bg-muted shadow-sm transition-shadow hover:ring-2 hover:ring-ring/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-24"
+              >
+                {/* Served from an authenticated route, so it skips next/image optimisation. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/api/portal/files/${f.id}`}
+                  alt={f.fileName}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover transition-transform duration-200 group-hover:scale-105"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {others.map((f) => (
+            <li key={f.id}>
+              <a
+                href={`/api/portal/files/${f.id}`}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex h-8 max-w-[18rem] items-center gap-2 rounded-md border bg-background px-2.5 text-xs shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+              >
+                <Paperclip className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="truncate" dir="auto">{f.fileName}</span>
+                <span className="shrink-0 text-muted-foreground">{fmtSize(f.size, locale)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
