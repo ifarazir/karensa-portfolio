@@ -269,11 +269,7 @@ export default async function Timeline({
                 <span>{text}</span>
                 <time className="ms-2 text-xs text-muted-foreground">{date}</time>
               </p>
-              {e.body && (
-                <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted px-3 py-2 leading-7" dir="auto">
-                  {e.body}
-                </p>
-              )}
+              {e.body && <RichText value={e.body} className="mt-2 rounded-md bg-muted px-3 py-2" />}
             </div>
           </li>
         );

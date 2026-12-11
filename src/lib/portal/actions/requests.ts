@@ -250,7 +250,7 @@ export async function convertRequest(form: FormData) {
   });
   if (!task) return;
 
-  const note = optStr(form, "note", 4000);
+  const note = richTextFrom(form, "note") || null;
   await addEvent({
     projectId: req.projectId,
     requestId: req.id,
@@ -261,7 +261,7 @@ export async function convertRequest(form: FormData) {
   });
   await addEvent({ projectId: req.projectId, taskId: task.id, actorId: user.id, kind: "created", body: note });
 
-  await notifyRequestDecision(req, project, user, "converted", { taskId: task.id, note });
+  await notifyRequestDecision(req, project, user, "converted", { taskId: task.id, note: note && richTextToPlain(note) });
   if (safeAssignee) await notifyAssigned({ kind: "task", id: task.id, title: task.title, number: task.number }, project, user, safeAssignee);
   refresh();
   redirect(`/${locale}/portal/tasks/${task.id}`);

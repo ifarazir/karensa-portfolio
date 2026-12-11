@@ -7,9 +7,9 @@ import { assignableUsers, isTeam, requireProjectManage, requireProjectView, requ
 import { db, schema } from "../db";
 import { PRIORITIES, TASK_STATUSES } from "../db/schema";
 import { addEvent } from "../events";
-import { dateOrNull, localeOf, oneOf, optStr, str, uuid, type FormState } from "../form";
+import { dateOrNull, localeOf, oneOf, str, uuid, type FormState } from "../form";
 import { notifyAssigned, notifyTaskReview, notifyTaskStatus } from "../notify";
-import { richTextFrom } from "../richtext";
+import { richTextFrom, richTextToPlain } from "../richtext";
 import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
 
 function refresh() {
@@ -75,7 +75,7 @@ export async function createTask(_prev: FormState, form: FormData): Promise<Form
 export async function updateTaskStatus(form: FormData) {
   const { user, task, project } = await managed(form);
   const status = oneOf(str(form, "status"), TASK_STATUSES, task.status);
-  const note = optStr(form, "note", 4000);
+  const note = richTextFrom(form, "note") || null;
   if (status === task.status && !note) return;
 
   await db
@@ -94,7 +94,7 @@ export async function updateTaskStatus(form: FormData) {
     body: note,
     meta: { from: task.status, to: status },
   });
-  await notifyTaskStatus(task, project, user, status, note);
+  await notifyTaskStatus(task, project, user, status, note && richTextToPlain(note));
   refresh();
 }
 

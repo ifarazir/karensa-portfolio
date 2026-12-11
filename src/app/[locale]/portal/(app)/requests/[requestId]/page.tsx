@@ -244,7 +244,14 @@ export default async function RequestPage({ params }: { params: Promise<{ locale
               </Field>
             </div>
             <Field label={t("request.statusNote")} htmlFor="cv-note" optional={t("common.optional")}>
-              <Textarea id="cv-note" name="note" rows={3} />
+              <RichTextEditor
+                id="cv-note"
+                name="note"
+                label={t("request.statusNote")}
+                minHeight={120}
+                stickyToolbar={false}
+                uploadUrl={`/api/portal/projects/${req.projectId}/images`}
+              />
             </Field>
           </FormDialog>
         </>

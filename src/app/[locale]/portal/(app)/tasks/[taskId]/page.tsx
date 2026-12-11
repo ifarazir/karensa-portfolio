@@ -18,7 +18,6 @@ import { Badge, DetailRow, Field, FileList, PageHeader, PRIORITY_TONE, Ref, TASK
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import { asLocale, assignableUsers, isTeam, requireProjectView, requireUser } from "@/lib/portal/access";
 import { assignTask, updateTaskDetails, updateTaskStatus } from "@/lib/portal/actions/tasks";
 import { db, schema } from "@/lib/portal/db";
@@ -228,7 +227,15 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
                     ))}
                   </NativeSelect>
                   <Field label={t("task.statusNote")} htmlFor="ts-note" optional={t("common.optional")}>
-                    <Textarea id="ts-note" name="note" rows={3} placeholder={t("task.statusNotePlaceholder")} />
+                    <RichTextEditor
+                      id="ts-note"
+                      name="note"
+                      label={t("task.statusNote")}
+                      placeholder={t("task.statusNotePlaceholder")}
+                      minHeight={100}
+                      stickyToolbar={false}
+                      uploadUrl={`/api/portal/projects/${task.projectId}/images`}
+                    />
                   </Field>
                   <SubmitButton className="w-full">{t("common.save")}</SubmitButton>
                 </ActionForm>
