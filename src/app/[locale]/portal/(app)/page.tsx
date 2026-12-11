@@ -40,7 +40,7 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
     ? [
         { label: t("dashboard.stats.review"), value: data.review.length, icon: Inbox, highlight: data.review.length > 0 },
         { label: t("dashboard.stats.myTasks"), value: data.myTasks.length, icon: ListChecks },
-        { label: t("dashboard.stats.waitingClient"), value: data.myRequests.length, icon: CircleHelp },
+        { label: t("dashboard.stats.waitingClient"), value: data.myRequests.length + data.myToTest.length, icon: CircleHelp },
         { label: t("dashboard.stats.projects"), value: live.length, icon: FolderKanban },
       ]
     : [
@@ -80,6 +80,9 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
               <TabsTrigger value="tasks" className="gap-2">
                 {t("dashboard.myTasks")} <Count n={data.myTasks.length} locale={locale} />
               </TabsTrigger>
+              <TabsTrigger value="toTest" className="gap-2">
+                {t("dashboard.myToTest")} <Count n={data.myToTest.length} locale={locale} />
+              </TabsTrigger>
               <TabsTrigger value="waiting" className="gap-2">
                 {t("dashboard.myRequests")} <Count n={data.myRequests.length} locale={locale} />
               </TabsTrigger>
@@ -90,6 +93,9 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
           </TabsContent>
           <TabsContent value="tasks" className="mt-0">
             <TaskRows rows={data.myTasks} locale={locale} showProject emptyText={t("dashboard.allClear")} />
+          </TabsContent>
+          <TabsContent value="toTest" className="mt-0">
+            <TaskRows rows={data.myToTest} locale={locale} showProject emptyText={t("common.empty")} />
           </TabsContent>
           <TabsContent value="waiting" className="mt-0">
             <RequestRows rows={data.myRequests} locale={locale} team showProject emptyText={t("common.empty")} />

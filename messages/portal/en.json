@@ -150,6 +150,7 @@
     "needsReview": "Requests to review",
     "myTasks": "My tasks",
     "myRequests": "Requests assigned to me",
+    "myToTest": "Waiting for client testing",
     "projects": "Projects",
     "noProjects": "You don't have access to any project yet.",
     "openRequests": "{count} open requests",

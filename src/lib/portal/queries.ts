@@ -119,7 +119,7 @@ export async function dashboardFor(user: User) {
       listTasks(and(scope(schema.task.projectId), eq(schema.task.status, "ready_for_test")), 20),
       listTasks(scope(schema.task.projectId), 8),
     ]);
-    return { waiting, toTest, recentTasks, review: [], myRequests: [], myTasks: [] };
+    return { waiting, toTest, recentTasks, review: [], myRequests: [], myTasks: [], myToTest: [] };
   }
 
   // Staff see unassigned work and work assigned to them; admins see everything open.
@@ -128,7 +128,7 @@ export async function dashboardFor(user: User) {
       ? undefined
       : or(isNull(schema.request.assigneeId), eq(schema.request.assigneeId, user.id));
 
-  const [review, myRequests, myTasks] = await Promise.all([
+  const [review, myRequests, assigned] = await Promise.all([
     listRequests(
       and(scope(schema.request.projectId), inArray(schema.request.status, ["submitted", "in_review"]), reviewFilter),
       30,
@@ -142,7 +142,10 @@ export async function dashboardFor(user: User) {
       50,
     ),
   ]);
-  return { waiting: [], toTest: [], recentTasks: [], review, myRequests, myTasks };
+  // Ready-for-test tasks wait on the client, not on us: keep them apart.
+  const myTasks = assigned.filter((t) => t.status !== "ready_for_test");
+  const myToTest = assigned.filter((t) => t.status === "ready_for_test");
+  return { waiting: [], toTest: [], recentTasks: [], review, myRequests, myTasks, myToTest };
 }
 
 /* ------------------------------ detail ------------------------------ */
