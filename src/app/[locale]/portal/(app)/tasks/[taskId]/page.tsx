@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { Check, Pencil } from "lucide-react";
-import ActionForm from "@/components/portal/ActionForm";
+import { ArrowRightLeft, Check, Pencil } from "lucide-react";
 import CommentForm from "@/components/portal/CommentForm";
 import { AutoSubmitSelect, FormDialog } from "@/components/portal/dialogs";
 import DatePicker from "@/components/portal/DatePicker";
@@ -11,7 +10,6 @@ import FileInput from "@/components/portal/FileInput";
 import RichText from "@/components/portal/RichText";
 import RichTextEditor from "@/components/portal/RichTextEditor";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
-import SubmitButton from "@/components/portal/SubmitButton";
 import TaskReview from "@/components/portal/TaskReview";
 import Timeline from "@/components/portal/Timeline";
 import { Badge, DetailRow, Field, FileList, PageHeader, PRIORITY_TONE, Ref, TASK_TONE } from "@/components/portal/ui";
@@ -207,38 +205,42 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
           {manage && (
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">{t("task.updateStatus")}</CardTitle>
+              <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3">
+                <CardTitle className="text-base">{t("task.status")}</CardTitle>
+                <Badge tone={TASK_TONE[task.status]}>{t(`taskStatus.${task.status}`)}</Badge>
               </CardHeader>
               <CardContent>
-                <ActionForm
-                  key={`${task.status}-${task.updatedAt.getTime()}`}
+                <FormDialog
+                  trigger={{ label: t("task.updateStatus"), icon: <ArrowRightLeft aria-hidden />, className: "w-full" }}
+                  title={t("task.updateStatus")}
                   action={updateTaskStatus}
                   plain
                   successText={t("task.statusSaved")}
-                  resetOnSuccess
-                  className="grid gap-3"
+                  submitLabel={t("common.save")}
+                  cancelLabel={t("common.cancel")}
+                  large
                 >
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="taskId" value={task.id} />
-                  <NativeSelect name="status" defaultValue={task.status} aria-label={t("task.status")}>
-                    {TASK_STATUSES.map((s) => (
-                      <option key={s} value={s}>{t(`taskStatus.${s}`)}</option>
-                    ))}
-                  </NativeSelect>
+                  <Field label={t("task.status")} htmlFor="ts-status">
+                    <NativeSelect id="ts-status" name="status" defaultValue={task.status}>
+                      {TASK_STATUSES.map((s) => (
+                        <option key={s} value={s}>{t(`taskStatus.${s}`)}</option>
+                      ))}
+                    </NativeSelect>
+                  </Field>
                   <Field label={t("task.statusNote")} htmlFor="ts-note" optional={t("common.optional")}>
                     <RichTextEditor
                       id="ts-note"
                       name="note"
                       label={t("task.statusNote")}
                       placeholder={t("task.statusNotePlaceholder")}
-                      minHeight={100}
+                      minHeight={320}
                       stickyToolbar={false}
                       uploadUrl={`/api/portal/projects/${task.projectId}/images`}
                     />
                   </Field>
-                  <SubmitButton className="w-full">{t("common.save")}</SubmitButton>
-                </ActionForm>
+                </FormDialog>
               </CardContent>
             </Card>
           )}

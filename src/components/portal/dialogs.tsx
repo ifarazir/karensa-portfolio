@@ -56,6 +56,7 @@ export function FormDialog({
   submitVariant = "primary",
   cancelLabel,
   wide = false,
+  large = false,
   children,
 }: {
   trigger: Trigger;
@@ -70,6 +71,8 @@ export function FormDialog({
   submitVariant?: "primary" | "danger";
   cancelLabel: string;
   wide?: boolean;
+  /** Near full-screen, for long rich text. */
+  large?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -81,7 +84,12 @@ export function FormDialog({
           {trigger.label}
         </Button>
       </DialogTrigger>
-      <DialogContent className={cn("max-h-[90svh] overflow-y-auto", wide ? "sm:max-w-xl" : "sm:max-w-md")}>
+      <DialogContent
+        className={cn(
+          "max-h-[90svh] overflow-y-auto",
+          large ? "sm:max-w-4xl" : wide ? "sm:max-w-xl" : "sm:max-w-md",
+        )}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription className="leading-6">{description}</DialogDescription>}
