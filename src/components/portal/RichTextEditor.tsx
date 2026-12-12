@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import Image from "@tiptap/extension-image";
@@ -120,10 +120,8 @@ const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 const imagesIn = (files: FileList | null | undefined) =>
   Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
 
-/** Position of the first image node with this src, preferring `near` when it still holds it. */
-function findImage(view: EditorView, src: string, near?: number): number | null {
-  const at = near === undefined ? null : view.state.doc.nodeAt(near);
-  if (at?.type.name === "image" && at.attrs.src === src) return near!;
+/** Position of the image with this src: only for a fresh upload, whose URL is unique in the doc. */
+function findImage(view: EditorView, src: string): number | null {
   let found: number | null = null;
   view.state.doc.descendants((node, pos) => {
     if (found !== null) return false;
@@ -166,7 +164,31 @@ export default function RichTextEditor({
   const t = useTranslations("portal.editor");
   const [html, setHtml] = useState(defaultValue);
   const [uploading, setUploading] = useState(0);
-  const [annotating, setAnnotating] = useState<{ src: string; pos: number } | null>(null);
+  const [annotating, setAnnotating] = useState<{ src: string } | null>(null);
+  /** Where the image being marked up sits, kept up to date through edits made while the dialog is open. */
+  const annotatingPos = useRef<number | null>(null);
+  /** Marked-up versions uploaded by this editor; the ones no longer in the text get deleted. */
+  const markupUploads = useRef(new Set<string>());
+  const htmlRef = useRef(html);
+  htmlRef.current = html;
+
+  // An image marked up twice, or marked up and then undone, leaves uploads nothing points to.
+  // Only this editor's own markup uploads are removed, and only those absent from its final text,
+  // which is what gets submitted or kept as a draft. Originals are never touched.
+  useEffect(() => {
+    const sweep = () => {
+      for (const url of markupUploads.current) {
+        if (htmlRef.current.includes(url)) continue;
+        markupUploads.current.delete(url);
+        if (url.startsWith("/api/portal/files/")) void fetch(url, { method: "DELETE", keepalive: true }).catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", sweep);
+    return () => {
+      window.removeEventListener("pagehide", sweep);
+      sweep();
+    };
+  }, []);
 
   async function uploadImage(file: File): Promise<string> {
     const body = new FormData();
@@ -181,22 +203,34 @@ export default function RichTextEditor({
   async function saveAnnotated(blob: Blob, type: string) {
     if (!editor || !annotating) return;
     const ext = type === "image/png" ? "png" : "jpg";
-    const node = editor.state.doc.nodeAt(annotating.pos);
-    const base = (node?.attrs.alt as string | undefined) || "image";
+    const at = () => {
+      const pos = annotatingPos.current;
+      const node = pos === null ? null : editor.state.doc.nodeAt(pos);
+      return node?.type.name === "image" && node.attrs.src === annotating.src ? { pos: pos!, node } : null;
+    };
+    const base = (at()?.node.attrs.alt as string | undefined) || "image";
     const url = await uploadImage(new File([blob], `${base}-annotated.${ext}`, { type }));
-    const pos = findImage(editor.view, annotating.src, annotating.pos);
-    if (pos !== null) {
-      const current = editor.state.doc.nodeAt(pos)!;
-      const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, src: url });
-      tr.setSelection(NodeSelection.create(tr.doc, pos));
+    markupUploads.current.add(url);
+    // Look again: the text may have changed during the upload.
+    const target = at();
+    if (target) {
+      const tr = editor.state.tr.setNodeMarkup(target.pos, undefined, { ...target.node.attrs, src: url });
+      tr.setSelection(NodeSelection.create(tr.doc, target.pos));
       editor.view.dispatch(tr);
     }
-    setAnnotating(null);
+    closeAnnotator();
   }
 
   function openAnnotator(view: EditorView, pos: number) {
     const node = view.state.doc.nodeAt(pos);
-    if (uploadUrl && node?.type.name === "image") setAnnotating({ src: node.attrs.src as string, pos });
+    if (!uploadUrl || node?.type.name !== "image") return;
+    annotatingPos.current = pos;
+    setAnnotating({ src: node.attrs.src as string });
+  }
+
+  function closeAnnotator() {
+    annotatingPos.current = null;
+    setAnnotating(null);
   }
 
   /** Uploads each image and inserts it at `pos` (or the selection) as soon as it is stored. */
@@ -305,6 +339,12 @@ export default function RichTextEditor({
       },
     },
     onUpdate: ({ editor }) => setHtml(editor.isEmpty ? "" : editor.getHTML()),
+    onTransaction: ({ transaction }) => {
+      // Content inserted right before the image (assoc 1) pushes it along rather than replacing it.
+      if (annotatingPos.current !== null && transaction.docChanged) {
+        annotatingPos.current = transaction.mapping.map(annotatingPos.current, 1);
+      }
+    },
   });
 
   return (
@@ -365,7 +405,7 @@ export default function RichTextEditor({
         <ImageAnnotator
           src={annotating?.src ?? null}
           open={annotating !== null}
-          onOpenChange={(open) => !open && setAnnotating(null)}
+          onOpenChange={(open) => !open && closeAnnotator()}
           onSave={saveAnnotated}
         />
       )}

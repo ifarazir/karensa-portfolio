@@ -198,13 +198,22 @@ export default function ImageAnnotator({
     setSaving(true);
     try {
       render(shapes);
-      const blobOf = (type: string, quality?: number) =>
-        new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+      const blobOf = (from: HTMLCanvasElement, type: string, quality?: number) =>
+        new Promise<Blob | null>((resolve) => from.toBlob(resolve, type, quality));
       let type = "image/png";
-      let blob = await blobOf(type);
+      let blob = await blobOf(canvas, type);
       if (blob && blob.size > PNG_MAX_BYTES) {
+        // JPEG has no transparency: put see-through parts on white instead of black.
+        const flat = document.createElement("canvas");
+        flat.width = canvas.width;
+        flat.height = canvas.height;
+        const ctx = flat.getContext("2d");
+        if (!ctx) throw new Error("export");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, flat.width, flat.height);
+        ctx.drawImage(canvas, 0, 0);
         type = "image/jpeg";
-        blob = await blobOf(type, 0.9);
+        blob = await blobOf(flat, type, 0.9);
       }
       if (!blob) throw new Error("export");
       await onSave(blob, type);
