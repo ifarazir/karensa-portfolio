@@ -241,6 +241,14 @@
     "descriptionPlaceholder": "What do you need, why, and where in the system?",
     "priority": "Priority",
     "submit": "Submit request",
+    "draft": {
+      "restored": "Your earlier draft is back (saved at {time}).",
+      "filesNotKept": "Attachments aren't kept in drafts. Add any files again.",
+      "discard": "Discard draft",
+      "discarded": "Draft discarded.",
+      "undo": "Undo",
+      "saved": "Draft saved · {time}"
+    },
     "createdBy": "Submitted by",
     "assignee": "Owner at Karensa",
     "createdAt": "Submitted",

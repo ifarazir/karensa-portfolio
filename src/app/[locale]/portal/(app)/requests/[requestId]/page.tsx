@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { Ban, Eye, GitMerge, ListPlus, Pencil, RotateCcw, Undo2 } from "lucide-react";
+import ClearDraft from "@/components/portal/ClearDraft";
 import CommentForm from "@/components/portal/CommentForm";
 import { ActionButton, AutoSubmitSelect, FormDialog } from "@/components/portal/dialogs";
 import RoundBuilder from "@/components/portal/RoundBuilder";
@@ -33,13 +34,21 @@ import {
 } from "@/lib/portal/actions/requests";
 import { db, schema } from "@/lib/portal/db";
 import { PRIORITIES, REQUEST_TYPES } from "@/lib/portal/db/schema";
+import { DRAFT_ID_RE } from "@/lib/portal/drafts";
 import { fmtDate, fmtNum } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
 import { directFiles, mergeCandidates, roundsOf, timeline, userNames } from "@/lib/portal/queries";
 import { toRichHtml } from "@/lib/portal/richtext";
 
-export default async function RequestPage({ params }: { params: Promise<{ locale: string; requestId: string }> }) {
+export default async function RequestPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string; requestId: string }>;
+  searchParams: Promise<{ draft?: string }>;
+}) {
   const { locale: l, requestId } = await params;
+  const { draft } = await searchParams;
   const locale = asLocale(l);
   if (!UUID_RE.test(requestId)) notFound();
   const user = await requireUser(locale);
@@ -294,6 +303,7 @@ export default async function RequestPage({ params }: { params: Promise<{ locale
         { label: <span dir="ltr">{ref}</span> },
       ]}
     >
+      {draft && DRAFT_ID_RE.test(draft) && <ClearDraft id={draft} />}
       <PageHeader
         title={req.title}
         badges={

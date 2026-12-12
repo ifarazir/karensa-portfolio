@@ -22,6 +22,7 @@ import {
   type Request,
   type User,
 } from "../db/schema";
+import { DRAFT_ID_RE } from "../drafts";
 import { addEvent } from "../events";
 import { dateOrNull, localeOf, oneOf, optStr, str, uuid, type FormState } from "../form";
 import {
@@ -99,7 +100,9 @@ export async function createRequest(_prev: FormState, form: FormData): Promise<F
   }
 
   refresh();
-  redirect(`/${locale}/portal/requests/${id}`);
+  // Echo the form's draft id so the next page can drop the draft that was just sent.
+  const draftId = str(form, "draftId", 64);
+  redirect(`/${locale}/portal/requests/${id}${DRAFT_ID_RE.test(draftId) ? `?draft=${draftId}` : ""}`);
 }
 
 /* --------------------------- team actions --------------------------- */
