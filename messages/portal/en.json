@@ -565,7 +565,34 @@
     "imageUploading": "Uploading image…",
     "imageFailed": "The image didn't upload. Try again.",
     "imageType": "Only PNG, JPG, GIF, WebP or AVIF images.",
-    "imageTooLarge": "Images can be up to {mb} MB."
+    "imageTooLarge": "Images can be up to {mb} MB.",
+    "annotate": {
+      "offer": "Image added. Want to mark part of it?",
+      "open": "Mark up image",
+      "title": "Mark up image",
+      "hint": "Draw an arrow, box or circle to show which part of the image you mean. You can also double-click any image to open this.",
+      "tools": "Markup tools",
+      "tool": {
+        "arrow": "Arrow",
+        "rect": "Box",
+        "ellipse": "Circle",
+        "pen": "Freehand"
+      },
+      "color": {
+        "red": "Red",
+        "yellow": "Yellow",
+        "green": "Green",
+        "blue": "Blue"
+      },
+      "canvas": "Image to mark up",
+      "undo": "Undo",
+      "clear": "Clear all",
+      "cancel": "Cancel",
+      "save": "Save image",
+      "saving": "Saving…",
+      "failed": "This image can't be marked up.",
+      "saveFailed": "Couldn't save the image. Try again."
+    }
   },
   "telegram": {
     "newRequest": "New request",

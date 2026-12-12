@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import Image from "@tiptap/extension-image";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { EditorContent, Extension, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
@@ -19,6 +21,7 @@ import {
   Code,
   Heading2,
   Heading3,
+  Highlighter,
   ImagePlus,
   Italic,
   Loader2,
@@ -40,6 +43,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import ImageAnnotator from "./ImageAnnotator";
 
 const ALIGNS = ["right", "center", "left", "justify"] as const;
 const ALIGN_ICON: Record<(typeof ALIGNS)[number], LucideIcon> = {
@@ -116,6 +120,18 @@ const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 const imagesIn = (files: FileList | null | undefined) =>
   Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
 
+/** Position of the first image node with this src, preferring `near` when it still holds it. */
+function findImage(view: EditorView, src: string, near?: number): number | null {
+  const at = near === undefined ? null : view.state.doc.nodeAt(near);
+  if (at?.type.name === "image" && at.attrs.src === src) return near!;
+  let found: number | null = null;
+  view.state.doc.descendants((node, pos) => {
+    if (found !== null) return false;
+    if (node.type.name === "image" && node.attrs.src === src) found = pos;
+  });
+  return found;
+}
+
 /**
  * Rich-text field for long descriptions. Posts its HTML in a hidden input
  * named `name`; the server sanitizes it (lib/portal/richtext.ts). Every block
@@ -150,6 +166,38 @@ export default function RichTextEditor({
   const t = useTranslations("portal.editor");
   const [html, setHtml] = useState(defaultValue);
   const [uploading, setUploading] = useState(0);
+  const [annotating, setAnnotating] = useState<{ src: string; pos: number } | null>(null);
+
+  async function uploadImage(file: File): Promise<string> {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await fetch(uploadUrl!, { method: "POST", body });
+    if (!res.ok) throw new Error(String(res.status));
+    const { url } = (await res.json()) as { url: string };
+    return url;
+  }
+
+  /** Swaps the annotated image in for the original, keeping its place and alt text. */
+  async function saveAnnotated(blob: Blob, type: string) {
+    if (!editor || !annotating) return;
+    const ext = type === "image/png" ? "png" : "jpg";
+    const node = editor.state.doc.nodeAt(annotating.pos);
+    const base = (node?.attrs.alt as string | undefined) || "image";
+    const url = await uploadImage(new File([blob], `${base}-annotated.${ext}`, { type }));
+    const pos = findImage(editor.view, annotating.src, annotating.pos);
+    if (pos !== null) {
+      const current = editor.state.doc.nodeAt(pos)!;
+      const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, src: url });
+      tr.setSelection(NodeSelection.create(tr.doc, pos));
+      editor.view.dispatch(tr);
+    }
+    setAnnotating(null);
+  }
+
+  function openAnnotator(view: EditorView, pos: number) {
+    const node = view.state.doc.nodeAt(pos);
+    if (uploadUrl && node?.type.name === "image") setAnnotating({ src: node.attrs.src as string, pos });
+  }
 
   /** Uploads each image and inserts it at `pos` (or the selection) as soon as it is stored. */
   async function addImages(view: EditorView, files: File[], pos?: number) {
@@ -165,17 +213,25 @@ export default function RichTextEditor({
       }
       setUploading((n) => n + 1);
       try {
-        const body = new FormData();
-        body.append("file", file);
-        const res = await fetch(uploadUrl, { method: "POST", body });
-        if (!res.ok) throw new Error(String(res.status));
-        const { url } = (await res.json()) as { url: string };
+        const url = await uploadImage(file);
         const node = view.state.schema.nodes.image.create({ src: url, alt: file.name.replace(/\.[^.]+$/, "") });
         const tr =
           pos === undefined
             ? view.state.tr.replaceSelectionWith(node)
             : view.state.tr.insert(Math.min(pos, view.state.doc.content.size), node);
         view.dispatch(tr.scrollIntoView());
+        // Offer markup without selecting the image: a selected node is replaced by
+        // the next keystroke or by the next image of the same paste.
+        toast(t("annotate.offer"), {
+          id: "image-annotate-offer",
+          action: {
+            label: t("annotate.open"),
+            onClick: () => {
+              const placed = findImage(view, url);
+              if (placed !== null) openAnnotator(view, placed);
+            },
+          },
+        });
         // Later images in the same drop go after this one.
         if (pos !== undefined) pos += node.nodeSize;
       } catch {
@@ -215,6 +271,11 @@ export default function RichTextEditor({
         void addImages(view, files);
         return true;
       },
+      handleDoubleClickOn: (view, _pos, node, nodePos) => {
+        if (node.type.name !== "image" || !uploadUrl) return false;
+        openAnnotator(view, nodePos);
+        return true;
+      },
       handleDrop: (view, event, _slice, moved) => {
         const files = imagesIn(event.dataTransfer?.files);
         if (moved || !uploadUrl || !files.length) return false;
@@ -244,6 +305,30 @@ export default function RichTextEditor({
       ) : (
         <div className="h-[42px] rounded-t-md border-b bg-muted/40" aria-hidden />
       )}
+      {editor && uploadUrl && (
+        <BubbleMenu
+          editor={editor}
+          pluginKey="imageAnnotate"
+          shouldShow={({ editor: e, state }) =>
+            e.isEditable && state.selection instanceof NodeSelection && state.selection.node.type.name === "image"
+          }
+          options={{ placement: "top" }}
+          className="z-20"
+        >
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const sel = editor.state.selection;
+              if (sel instanceof NodeSelection) openAnnotator(editor.view, sel.from);
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-popover px-2.5 text-xs font-medium text-popover-foreground shadow-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <Highlighter className="size-3.5" aria-hidden />
+            {t("annotate.open")}
+          </button>
+        </BubbleMenu>
+      )}
       {editor ? (
         <EditorContent editor={editor} />
       ) : (
@@ -255,6 +340,14 @@ export default function RichTextEditor({
           words={t("words")}
           chars={t("chars")}
           status={uploading > 0 ? t("imageUploading") : null}
+        />
+      )}
+      {uploadUrl && (
+        <ImageAnnotator
+          src={annotating?.src ?? null}
+          open={annotating !== null}
+          onOpenChange={(open) => !open && setAnnotating(null)}
+          onSave={saveAnnotated}
         />
       )}
     </div>
