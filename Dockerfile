@@ -14,8 +14,11 @@ FROM base AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# better-auth warns at import without a secret; the real one is set at runtime.
-RUN BETTER_AUTH_SECRET=build-only-placeholder pnpm build
+# better-auth checks its URL and secret at import. The real values are set at
+# runtime; a random throwaway secret keeps the build log free of its warnings.
+RUN BETTER_AUTH_URL=http://localhost:3000 \
+    BETTER_AUTH_SECRET="$(head -c 32 /dev/urandom | base64)" \
+    pnpm build
 
 FROM node:22-alpine AS runner
 WORKDIR /app
