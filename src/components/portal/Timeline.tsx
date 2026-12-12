@@ -110,9 +110,12 @@ export default async function Timeline({
 }) {
   const t = await getTranslations({ locale, namespace: "portal" });
 
-  const statusLabel = (to?: string) => {
+  // A task's timeline also holds the events of the request it was made from;
+  // those read as request events.
+  const onTask = (e: TimelineItem) => kind === "task" && !e.requestId;
+  const statusLabel = (e: TimelineItem, to?: string) => {
     if (!to) return "";
-    return kind === "task" ? t(`taskStatus.${to}`) : t(`requestStatus.${to}`);
+    return onTask(e) ? t(`taskStatus.${to}`) : t(`requestStatus.${to}`);
   };
 
   return (
@@ -232,10 +235,10 @@ export default async function Timeline({
         let text: string;
         switch (e.kind) {
           case "created":
-            text = kind === "task" ? t("timeline.createdTask", { name }) : t("timeline.created", { name });
+            text = onTask(e) ? t("timeline.createdTask", { name }) : t("timeline.created", { name });
             break;
           case "status":
-            text = t("timeline.status", { name, to: isolate(statusLabel(e.meta?.to)) });
+            text = t("timeline.status", { name, to: isolate(statusLabel(e, e.meta?.to)) });
             break;
           case "assigned":
             text = e.assignee

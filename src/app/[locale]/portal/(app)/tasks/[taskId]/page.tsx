@@ -9,6 +9,7 @@ import DatePicker from "@/components/portal/DatePicker";
 import FileInput from "@/components/portal/FileInput";
 import RichText from "@/components/portal/RichText";
 import RichTextEditor from "@/components/portal/RichTextEditor";
+import Rounds from "@/components/portal/Rounds";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import TaskReview from "@/components/portal/TaskReview";
 import Timeline from "@/components/portal/Timeline";
@@ -23,7 +24,7 @@ import { PRIORITIES, TASK_STATUSES } from "@/lib/portal/db/schema";
 import { fmtDate, fmtNum, toDateInput } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
 import { toRichHtml } from "@/lib/portal/richtext";
-import { directFiles, timeline, userNames } from "@/lib/portal/queries";
+import { directFiles, roundsOf, timeline, userNames } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
 export default async function TaskPage({ params }: { params: Promise<{ locale: string; taskId: string }> }) {
@@ -39,12 +40,14 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
   // The client checks the work once the team marks it ready for test.
   const review = !team && task.status === "ready_for_test";
 
-  const [[project], taskFiles, requestFiles, events, names, people, [req]] = await Promise.all([
+  const [[project], taskFiles, requestFiles, allEvents, rounds, names, people, [req]] = await Promise.all([
     db.select().from(schema.project).where(eq(schema.project.id, task.projectId)),
     directFiles({ taskId }),
     // A task made from a request carries the request's files.
     task.requestId ? directFiles({ requestId: task.requestId }) : Promise.resolve([]),
-    timeline({ taskId }, team),
+    // ...and the request's history and conversation, so nothing said there is lost.
+    timeline({ taskId, requestId: task.requestId }, team),
+    task.requestId ? roundsOf(task.requestId) : Promise.resolve([]),
     userNames([task.assigneeId]),
     manage ? assignableUsers(task.projectId) : Promise.resolve([]),
     task.requestId
@@ -52,6 +55,8 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
       : Promise.resolve([]),
   ]);
   const files = [...requestFiles, ...taskFiles];
+  // The request's "converted" entry repeats the task's own "created" entry.
+  const events = allEvents.filter((e) => !(e.requestId && e.kind === "converted"));
   const t = await getTranslations({ locale, namespace: "portal" });
   const stepIndex = TASK_STATUSES.indexOf(task.status);
   const flow = TASK_STATUSES.filter((s) => s !== "on_hold");
@@ -189,6 +194,13 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
                 )}
               </CardContent>
             </Card>
+          )}
+
+          {rounds.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-base font-semibold">{t("request.rounds")}</h2>
+              <Rounds rounds={rounds} locale={locale} canAnswer={false} />
+            </section>
           )}
 
           <Card>

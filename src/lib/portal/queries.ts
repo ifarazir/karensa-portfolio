@@ -160,10 +160,17 @@ export async function userNames(ids: (string | null | undefined)[]) {
   return new Map(rows.map((r) => [r.id, { name: r.name, role: r.role }]));
 }
 
-export async function timeline(target: { requestId?: string; taskId?: string }, includeInternal: boolean) {
-  const cond = target.requestId
-    ? eq(schema.event.requestId, target.requestId)
-    : eq(schema.event.taskId, target.taskId!);
+/**
+ * Events of a request, a task, or both. A task made from a request passes both,
+ * so the request's history and conversation carry over to the task.
+ */
+export async function timeline(target: { requestId?: string | null; taskId?: string }, includeInternal: boolean) {
+  const conds = [
+    target.requestId ? eq(schema.event.requestId, target.requestId) : undefined,
+    target.taskId ? eq(schema.event.taskId, target.taskId) : undefined,
+  ].filter((c) => c !== undefined);
+  if (conds.length === 0) return [];
+  const cond = conds.length === 1 ? conds[0] : or(...conds)!;
   const events = await db
     .select()
     .from(schema.event)
