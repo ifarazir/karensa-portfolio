@@ -48,6 +48,8 @@ export default function RequestDraftFields({
   const [draftId, setDraftId] = useState("");
   const [initial, setInitial] = useState<RequestDraft | null>(null);
   const [restored, setRestored] = useState<RequestDraft | null>(null);
+  /** A draft found after the user had already started typing: offered, never forced on them. */
+  const [offered, setOffered] = useState<RequestDraft | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -78,26 +80,38 @@ export default function RequestDraftFields({
     if (writeDraft(storageKey, { id: draftIdRef.current, ...snap, savedAt: now })) setSavedAt(now);
   }, [snapshot, storageKey]);
 
+  const applyDraft = useCallback((draft: RequestDraft) => {
+    draftIdRef.current = draft.id;
+    setDraftId(draft.id);
+    lastSaved.current = JSON.stringify({
+      type: draft.type,
+      title: draft.title,
+      description: draft.description,
+      priority: draft.priority,
+    });
+    setInitial(draft);
+    setRestored(draft);
+    setOffered(null);
+    setSavedAt(draft.savedAt);
+    setVersion((v) => v + 1);
+  }, []);
+
   // Restore on mount. Runs after hydration, so the fields remount with the draft's values.
   useEffect(() => {
     const draft = readDraft(storageKey);
-    const id = draft?.id ?? crypto.randomUUID();
-    draftIdRef.current = id;
-    setDraftId(id);
-    if (draft) {
-      lastSaved.current = JSON.stringify({
-        type: draft.type,
-        title: draft.title,
-        description: draft.description,
-        priority: draft.priority,
-      });
-      setInitial(draft);
-      setRestored(draft);
-      setSavedAt(draft.savedAt);
-      setVersion((v) => v + 1);
+    // On a slow phone the title can be typed into before hydration; remounting would wipe it.
+    const now = snapshot(rootRef.current?.closest("form"));
+    const typed = !!now && (now.title.trim() !== "" || now.description !== "");
+    if (draft && !typed) {
+      applyDraft(draft);
+    } else {
+      const id = crypto.randomUUID();
+      draftIdRef.current = id;
+      setDraftId(id);
+      if (draft) setOffered(draft);
     }
     setSlot(document.getElementById(DRAFT_STATUS_SLOT));
-  }, [storageKey]);
+  }, [storageKey, snapshot, applyDraft]);
 
   // Save while typing, on a slow poll, and when the tab is hidden or closed.
   useEffect(() => {
@@ -166,6 +180,29 @@ export default function RequestDraftFields({
   return (
     <div ref={rootRef} className="grid gap-6">
       <input type="hidden" name="draftId" value={draftId} />
+
+      {offered && (
+        <Alert role="status" className="bg-muted/40">
+          <History className="size-4" aria-hidden />
+          <AlertDescription className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="leading-6">{t("request.draft.offer", { time: when(offered.savedAt) })}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ms-auto"
+              onClick={() => {
+                // The text typed meanwhile may already be saved in its place; put the draft back.
+                writeDraft(storageKey, offered);
+                applyDraft(offered);
+              }}
+            >
+              <History className="size-4" aria-hidden />
+              {t("request.draft.restore")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {restored && (
         <Alert role="status" className="bg-muted/40">

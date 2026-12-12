@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useTheme } from "@/hooks/useTheme";
 import { authClient } from "@/lib/portal/auth-client";
+import { removeAllDrafts } from "@/lib/portal/drafts";
 
 export type SidebarLabels = {
   title: string;
@@ -279,6 +280,7 @@ function NavUser({ locale, user, labels }: Pick<Props, "locale" | "user" | "labe
             <DropdownMenuItem
               onSelect={async () => {
                 await authClient.signOut();
+                removeAllDrafts();
                 router.replace(`/${locale}/portal/login`);
                 router.refresh();
               }}

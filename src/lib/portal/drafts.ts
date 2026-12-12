@@ -64,3 +64,14 @@ export function removeDraftById(id: string) {
     // nothing to do
   }
 }
+
+/** Removes every saved draft, so unsent text doesn't outlive the session on a shared computer. */
+export function removeAllDrafts() {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(DRAFT_PREFIX)) localStorage.removeItem(key);
+    }
+  } catch {
+    // nothing to do
+  }
+}

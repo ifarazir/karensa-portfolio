@@ -245,6 +245,8 @@
     "priority": "Priority",
     "submit": "Submit request",
     "draft": {
+      "offer": "You have an unsent draft from {time}. If you don’t restore it, your new text replaces it.",
+      "restore": "Restore draft",
       "restored": "Your earlier draft is back (saved at {time}).",
       "filesNotKept": "Attachments aren't kept in drafts. Add any files again.",
       "discard": "Discard draft",
