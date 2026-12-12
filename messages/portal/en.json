@@ -295,6 +295,7 @@
       "blocked_type": "This file type isn't accepted.",
       "invalid_questions": "Some questions are incomplete. Each needs text, and choice questions need at least two options.",
       "generic": "Something went wrong. Please try again.",
+      "network": "The connection to the server dropped. Check your internet and send it again.",
       "total_too_large": "All files together are over {mb} MB. Send some of them separately.",
       "no_changes": "Nothing was changed.",
       "pick_request": "Choose an open request from this project.",

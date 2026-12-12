@@ -10,6 +10,7 @@ import { ACTION_BODY_LIMIT_MB } from "@/lib/portal/limits";
 
 // Leave room for the other form fields in the request body.
 const MAX_FILES_BYTES = (ACTION_BODY_LIMIT_MB - 1) * 1024 * 1024;
+const NETWORK_ERROR = "network";
 
 type StateAction = (prev: FormState, form: FormData) => Promise<FormState>;
 type PlainAction = (form: FormData) => Promise<void>;
@@ -47,11 +48,18 @@ export default function ActionForm({
   const t = useTranslations(errorNs);
   const tFiles = useTranslations("portal.request.errors");
   const [state, formAction] = useActionState<FormState, FormData>(async (prev, form) => {
-    if (plain) {
-      await (action as PlainAction)(form);
-      return { ok: "done" };
+    try {
+      if (plain) {
+        await (action as PlainAction)(form);
+        return { ok: "done" };
+      }
+      return await (action as StateAction)(prev, form);
+    } catch (err) {
+      // fetch rejects with a TypeError when the connection drops (slow upload cut by
+      // the proxy, flaky network). Show it under the form instead of the error page.
+      if (err instanceof TypeError) return { error: NETWORK_ERROR };
+      throw err;
     }
-    return (action as StateAction)(prev, form);
   }, undefined);
   const [sizeError, setSizeError] = useState<string | null>(null);
   const ref = useRef<HTMLFormElement>(null);
@@ -66,7 +74,13 @@ export default function ActionForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  const error = sizeError ?? (state?.error ? (t.has(state.error) ? t(state.error) : t("generic")) : null);
+  const error =
+    sizeError ??
+    (state?.error === NETWORK_ERROR
+      ? tFiles("network")
+      : state?.error
+        ? t.has(state.error) ? t(state.error) : t("generic")
+        : null);
 
   return (
     <form
