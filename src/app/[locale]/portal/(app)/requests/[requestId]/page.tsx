@@ -343,7 +343,8 @@ export default async function RequestPage({
             <CardContent className="space-y-4">
               <RichText value={req.description} />
               {files.length > 0 && (
-                <div className="border-t pt-4">
+                // With no description the files come first and need no divider.
+                <div className="border-t pt-4 first:border-t-0 first:pt-0">
                   <FileList files={files} locale={locale} />
                 </div>
               )}

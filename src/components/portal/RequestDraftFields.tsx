@@ -224,7 +224,7 @@ export default function RequestDraftFields({
           />
         </Field>
 
-        <Field label={t("request.description")} htmlFor="description">
+        <Field label={t("request.description")} htmlFor="description" optional={t("request.descriptionOptional")}>
           <RichTextEditor
             id="description"
             name="description"

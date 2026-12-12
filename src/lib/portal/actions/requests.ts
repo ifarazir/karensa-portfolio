@@ -73,11 +73,13 @@ export async function createRequest(_prev: FormState, form: FormData): Promise<F
 
   const title = str(form, "title", 200);
   const description = richTextFrom(form, "description");
-  if (!title || !description) return { error: "missing_fields" };
+  const files = filesFrom(form, "files");
+  if (!title) return { error: "missing_fields" };
+  // Attached files can carry the whole request (a brief, a screenshot), so the text is optional then.
+  if (!description && files.length === 0) return { error: "missing_description" };
 
   let id: string;
   try {
-    const files = filesFrom(form, "files");
     checkFiles(files);
     const [req] = await db
       .insert(schema.request)
@@ -290,7 +292,15 @@ export async function editRequest(_prev: FormState, form: FormData): Promise<For
 
   const title = str(form, "title", 200);
   const description = richTextFrom(form, "description");
-  if (!title || !description) return { error: "missing_fields" };
+  if (!title) return { error: "missing_fields" };
+  if (!description) {
+    // A request sent with files and no text may stay without text (see createRequest).
+    const [{ n }] = await db
+      .select({ n: count() })
+      .from(schema.attachment)
+      .where(eq(schema.attachment.requestId, req.id));
+    if (n === 0) return { error: "missing_description" };
+  }
   const submitted = {
     title,
     type: oneOf(str(form, "type"), REQUEST_TYPES, req.type),

@@ -266,10 +266,23 @@ export default function RichTextEditor({
         style: `min-height:${minHeight}px`,
       },
       handlePaste: (view, event) => {
-        const files = imagesIn(event.clipboardData?.files);
-        if (!uploadUrl || !files.length) return false;
-        void addImages(view, files);
-        return true;
+        const data = event.clipboardData;
+        const all = Array.from(data?.files ?? []);
+        const images = imagesIn(data?.files);
+        const html = data?.getData("text/html") ?? "";
+        // Word, Excel and PowerPoint put a picture of the copied text next to the text itself: paste the text.
+        const officeCopy = html !== "" && (data?.getData("text/plain") ?? "").trim() !== "";
+        if (images.length && !officeCopy) {
+          if (!uploadUrl) return false;
+          void addImages(view, images);
+          return true;
+        }
+        // A copied file (a .docx from Finder or Explorer) has nothing that can go in the text.
+        if (all.length && !images.length && !html) {
+          toast.error(t("notImage"));
+          return true;
+        }
+        return false;
       },
       handleDoubleClickOn: (view, _pos, node, nodePos) => {
         if (node.type.name !== "image" || !uploadUrl) return false;
@@ -278,6 +291,12 @@ export default function RichTextEditor({
       },
       handleDrop: (view, event, _slice, moved) => {
         const files = imagesIn(event.dataTransfer?.files);
+        if (!moved && event.dataTransfer?.files.length && !files.length) {
+          // Otherwise the browser opens the dropped file in place of the page, and the text is lost.
+          event.preventDefault();
+          toast.error(t("notImage"));
+          return true;
+        }
         if (moved || !uploadUrl || !files.length) return false;
         event.preventDefault();
         const at = view.posAtCoords({ left: event.clientX, top: event.clientY });

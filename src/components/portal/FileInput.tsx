@@ -33,6 +33,7 @@ export default async function FileInput({
         name={name}
         required={required}
         locale={locale}
+        maxBytes={maxUploadBytes()}
         ariaLabel={label === "" ? t("attachments") : undefined}
         labels={{ add: t("addFiles"), remove: t("remove"), hint: t("filesHint", { mb: fmtNum(mb, locale) }) }}
       />

@@ -283,7 +283,9 @@ export async function notifyNewRequest(req: Request, project: Project, actor: Us
           ...files(l, t, fileCount),
         ],
         facts: [person(t, "createdBy", actor.name), { ...now(l, t), value: fmtDate(req.createdAt, l, true) }],
-        section: { icon: "📄", label: t("telegram.description"), text: richTextToPlain(req.description) },
+        section: richTextToPlain(req.description)
+          ? { icon: "📄", label: t("telegram.description"), text: richTextToPlain(req.description) }
+          : undefined,
       }),
     { team: true, group: project },
   );

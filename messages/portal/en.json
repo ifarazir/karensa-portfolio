@@ -84,6 +84,8 @@
     "attachments": "Attachments",
     "addFiles": "Add files",
     "filesHint": "Up to {mb} MB per file",
+    "fileBlocked": "“{name}” wasn’t added: this file type isn’t supported.",
+    "fileTooLarge": "“{name}” wasn’t added: it’s over {mb} MB.",
     "empty": "Nothing here yet.",
     "viewAll": "All",
     "you": "You",
@@ -239,6 +241,7 @@
     "titlePlaceholder": "e.g. Excel export for the sales report",
     "description": "Description",
     "descriptionPlaceholder": "What do you need, why, and where in the system?",
+    "descriptionOptional": "optional if you attach a file",
     "priority": "Priority",
     "submit": "Submit request",
     "draft": {
@@ -298,6 +301,7 @@
     },
     "errors": {
       "missing_fields": "Add a title and a description.",
+      "missing_description": "Write a description or attach a file.",
       "missing_answers": "Answer every required question.",
       "too_large": "One of the files is over the size limit.",
       "blocked_type": "This file type isn't accepted.",
@@ -574,6 +578,7 @@
     "imageFailed": "The image didn't upload. Try again.",
     "imageType": "Only PNG, JPG, GIF, WebP or AVIF images.",
     "imageTooLarge": "Images can be up to {mb} MB.",
+    "notImage": "Only images can go inside the text. Attach other files with “Add files”.",
     "annotate": {
       "offer": "Image added. Want to mark part of it?",
       "open": "Mark up image",

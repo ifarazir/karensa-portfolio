@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { db, schema } from "./db";
+import { isBlockedFile } from "./files";
 
 export function uploadDir() {
   return path.resolve(process.env.UPLOAD_DIR ?? "./uploads");
@@ -12,11 +13,6 @@ export function maxUploadBytes() {
   const mb = Number(process.env.UPLOAD_MAX_MB ?? 20);
   return (Number.isFinite(mb) && mb > 0 ? mb : 20) * 1024 * 1024;
 }
-
-// Executable and markup types are refused so a download can never run in the browser.
-const BLOCKED_EXT = new Set([
-  ".html", ".htm", ".svg", ".xhtml", ".js", ".mjs", ".exe", ".bat", ".cmd", ".sh", ".php", ".msi",
-]);
 
 export class UploadError extends Error {
   constructor(public code: "too_large" | "blocked_type") {
@@ -35,7 +31,7 @@ export function checkFiles(files: File[]) {
   const max = maxUploadBytes();
   for (const f of files) {
     if (f.size > max) throw new UploadError("too_large");
-    if (BLOCKED_EXT.has(path.extname(f.name).toLowerCase())) throw new UploadError("blocked_type");
+    if (isBlockedFile(f.name)) throw new UploadError("blocked_type");
   }
 }
 
