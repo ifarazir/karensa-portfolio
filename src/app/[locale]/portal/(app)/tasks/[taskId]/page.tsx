@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { ArrowRightLeft, Check, Pencil } from "lucide-react";
+import { ArrowLeft, Check, Pencil } from "lucide-react";
 import CommentForm from "@/components/portal/CommentForm";
 import { AutoSubmitSelect, FormDialog } from "@/components/portal/dialogs";
 import DatePicker from "@/components/portal/DatePicker";
@@ -21,6 +21,7 @@ import { asLocale, assignableUsers, isTeam, requireProjectView, requireUser } fr
 import { assignTask, updateTaskDetails, updateTaskStatus } from "@/lib/portal/actions/tasks";
 import { db, schema } from "@/lib/portal/db";
 import { PRIORITIES, TASK_STATUSES } from "@/lib/portal/db/schema";
+import { TASK_NEXT } from "@/lib/portal/task-flow";
 import { fmtDate, fmtNum, toDateInput } from "@/lib/portal/format";
 import { UUID_RE } from "@/lib/portal/form";
 import { toRichHtml } from "@/lib/portal/richtext";
@@ -221,38 +222,41 @@ export default async function TaskPage({ params }: { params: Promise<{ locale: s
                 <CardTitle className="text-base">{t("task.status")}</CardTitle>
                 <Badge tone={TASK_TONE[task.status]}>{t(`taskStatus.${task.status}`)}</Badge>
               </CardHeader>
-              <CardContent>
-                <FormDialog
-                  trigger={{ label: t("task.updateStatus"), icon: <ArrowRightLeft aria-hidden />, className: "w-full" }}
-                  title={t("task.updateStatus")}
-                  action={updateTaskStatus}
-                  plain
-                  successText={t("task.statusSaved")}
-                  submitLabel={t("common.save")}
-                  cancelLabel={t("common.cancel")}
-                  large
-                >
-                  <input type="hidden" name="locale" value={locale} />
-                  <input type="hidden" name="taskId" value={task.id} />
-                  <Field label={t("task.status")} htmlFor="ts-status">
-                    <NativeSelect id="ts-status" name="status" defaultValue={task.status}>
-                      {TASK_STATUSES.map((s) => (
-                        <option key={s} value={s}>{t(`taskStatus.${s}`)}</option>
-                      ))}
-                    </NativeSelect>
-                  </Field>
-                  <Field label={t("task.statusNote")} htmlFor="ts-note" optional={t("common.optional")}>
-                    <RichTextEditor
-                      id="ts-note"
-                      name="note"
-                      label={t("task.statusNote")}
-                      placeholder={t("task.statusNotePlaceholder")}
-                      minHeight={320}
-                      stickyToolbar={false}
-                      uploadUrl={`/api/portal/projects/${task.projectId}/images`}
-                    />
-                  </Field>
-                </FormDialog>
+              <CardContent className="grid gap-2">
+                {/* Only the next steps of the flow, so a task can't skip one by mistake. */}
+                {TASK_NEXT[task.status].map((s, i) => (
+                  <FormDialog
+                    key={s}
+                    trigger={{
+                      label: t(`taskStatus.${s}`),
+                      icon: <ArrowLeft aria-hidden className="ltr:rotate-180" />,
+                      variant: i === 0 ? undefined : "outline",
+                      className: "w-full justify-between flex-row-reverse",
+                    }}
+                    title={t("task.moveTo", { status: t(`taskStatus.${s}`) })}
+                    action={updateTaskStatus}
+                    plain
+                    successText={t("task.statusSaved")}
+                    submitLabel={t("task.moveTo", { status: t(`taskStatus.${s}`) })}
+                    cancelLabel={t("common.cancel")}
+                    large
+                  >
+                    <input type="hidden" name="locale" value={locale} />
+                    <input type="hidden" name="taskId" value={task.id} />
+                    <input type="hidden" name="status" value={s} />
+                    <Field label={t("task.statusNote")} htmlFor={`ts-note-${s}`} optional={t("common.optional")}>
+                      <RichTextEditor
+                        id={`ts-note-${s}`}
+                        name="note"
+                        label={t("task.statusNote")}
+                        placeholder={t("task.statusNotePlaceholder")}
+                        minHeight={320}
+                        stickyToolbar={false}
+                        uploadUrl={`/api/portal/projects/${task.projectId}/images`}
+                      />
+                    </Field>
+                  </FormDialog>
+                ))}
               </CardContent>
             </Card>
           )}

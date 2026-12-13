@@ -390,6 +390,7 @@ async function TasksTab({
             empty: t("board.empty"),
             moved: t.raw("board.moved"),
             moveFailed: t("board.moveFailed"),
+            notAllowed: t.raw("board.notAllowed"),
             instructions: t("board.instructions"),
             picked: t.raw("board.picked"),
             over: t.raw("board.over"),

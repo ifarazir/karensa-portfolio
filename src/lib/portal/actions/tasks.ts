@@ -11,6 +11,7 @@ import { dateOrNull, localeOf, oneOf, str, uuid, type FormState } from "../form"
 import { notifyAssigned, notifyTaskReview, notifyTaskStatus } from "../notify";
 import { richTextFrom, richTextToPlain } from "../richtext";
 import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
+import { canMoveTask } from "../task-flow";
 
 function refresh() {
   revalidatePath("/[locale]/portal", "layout");
@@ -77,6 +78,10 @@ export async function updateTaskStatus(form: FormData) {
   const status = oneOf(str(form, "status"), TASK_STATUSES, task.status);
   const note = richTextFrom(form, "note") || null;
   if (status === task.status && !note) return;
+  // Only the next steps of the flow; the board turns this into a failed move.
+  if (status !== task.status && !canMoveTask(task.status, status)) {
+    throw new Error(`task can't go from ${task.status} to ${status}`);
+  }
 
   await db
     .update(schema.task)

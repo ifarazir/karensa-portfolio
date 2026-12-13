@@ -18,6 +18,7 @@ import {
 } from "@dnd-kit/core";
 import { CalendarDays, GripVertical } from "lucide-react";
 import { toast } from "sonner";
+import { canMoveTask } from "@/lib/portal/task-flow";
 import { cn } from "@/lib/utils";
 import { Badge, PRIORITY_TONE, TASK_TONE } from "./ui";
 
@@ -37,6 +38,7 @@ export type BoardLabels = {
   empty: string;
   moved: string; // contains {status}
   moveFailed: string;
+  notAllowed: string; // {from} {to}
   instructions: string;
   picked: string; // {task}
   over: string; // {task} {status}
@@ -109,6 +111,10 @@ export default function TaskBoard({
     const task = byId.get(String(e.active.id));
     const to = e.over ? String(e.over.id) : null;
     if (!task || !to || to === task.status) return;
+    if (!canMoveTask(task.status, to)) {
+      toast.error(fill(labels.notAllowed, { from: labels.statuses[task.status], to: labels.statuses[to] }));
+      return;
+    }
 
     const from = task.status;
     setItems((list) => list.map((t) => (t.id === task.id ? { ...t, status: to } : t)));
@@ -148,7 +154,14 @@ export default function TaskBoard({
         {statuses.map((s) => {
           const cards = items.filter((t) => t.status === s);
           return (
-            <Column key={s} id={s} title={labels.statuses[s]} count={cards.length} locale={locale}>
+            <Column
+              key={s}
+              id={s}
+              title={labels.statuses[s]}
+              count={cards.length}
+              locale={locale}
+              blocked={!!active && s !== active.status && !canMoveTask(active.status, s)}
+            >
               {cards.length === 0 ? (
                 <p className="rounded-md border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
                   {labels.empty}
@@ -175,12 +188,15 @@ function Column({
   title,
   count,
   locale,
+  blocked,
   children,
 }: {
   id: string;
   title: string;
   count: number;
   locale: string;
+  /** The dragged task can't move here from its status. */
+  blocked: boolean;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
@@ -190,7 +206,8 @@ function Column({
       aria-label={title}
       className={cn(
         "flex w-[17rem] shrink-0 snap-start flex-col rounded-xl border bg-muted/40 transition-colors lg:w-auto lg:min-w-[12rem] lg:flex-1",
-        isOver && "border-primary/40 bg-accent",
+        isOver && !blocked && "border-primary/40 bg-accent",
+        blocked && "opacity-40",
       )}
     >
       <header className="flex items-center gap-2 px-3 py-2.5">
