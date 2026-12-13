@@ -1,11 +1,11 @@
 import "server-only";
-import { clip, keyboard, type TelegramCard, type Tone } from "./telegram";
+import { clip, keyboard, sendWithFallback, type TelegramCard, type Tone } from "./telegram";
 
 /**
  * Alerts in Bale (ble.ir). Bale's bot API copies Telegram's, minus widgets and
  * HTML: messages are always read as Bale's own Markdown (*bold*, _italic_,
  * [text](url)). So a card goes out as the same text message Telegram falls
- * back to, written in that Markdown, with the same link buttons.
+ * back to, written in that Markdown, with the same link buttons, which open the portal as Bale's Mini App.
  */
 
 const MAX_TEXT = 4096;
@@ -89,13 +89,14 @@ function textMessage(card: TelegramCard) {
 /** Sends a card to `chatId`, or to the team's Bale chat when it is omitted. */
 export async function sendBaleCard(card: TelegramCard, chatId: string | null = baleTeamChatId()) {
   if (!baleConfigured() || !chatId) return;
-  const reply_markup = keyboard(card);
   try {
-    await baleApi("sendMessage", {
-      chat_id: chatId,
-      text: textMessage(card),
-      ...(reply_markup ? { reply_markup } : {}),
-    });
+    await sendWithFallback(keyboard(card, "bale", chatId), keyboard(card), (markup) =>
+      baleApi("sendMessage", {
+        chat_id: chatId,
+        text: textMessage(card),
+        ...(markup ? { reply_markup: markup } : {}),
+      }),
+    );
   } catch (err) {
     console.error("[portal] bale failed:", err);
   }

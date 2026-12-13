@@ -61,12 +61,18 @@ const telegramLogin = {
         return ctx.json({ ok: true });
       },
     ),
-    /** Opened as a Telegram Mini App: the signed launch data is the proof. */
+    /** Opened as a Telegram or Bale Mini App: the signed launch data is the proof. */
     telegramLoginWebApp: createAuthEndpoint(
       "/telegram-login/webapp",
-      { method: "POST", body: z.object({ initData: z.string().min(1).max(8192) }) },
+      {
+        method: "POST",
+        body: z.object({
+          initData: z.string().min(1).max(8192),
+          messenger: z.enum(["telegram", "bale"]).default("telegram"),
+        }),
+      },
       async (ctx) => {
-        const found = await miniAppUserId(ctx.body.initData);
+        const found = await miniAppUserId(ctx.body.initData, ctx.body.messenger);
         if ("error" in found) {
           throw new APIError(found.error === "not_linked" ? "FORBIDDEN" : "UNAUTHORIZED", {
             message: found.error,

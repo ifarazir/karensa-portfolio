@@ -5,6 +5,7 @@ import { createTranslator } from "next-intl";
 import { db, schema } from "./db";
 import { siteUrl } from "./email";
 import { baleApi } from "./bale";
+import { inlineButton, isPublicHttps, sendWithFallback, type InlineButton, type LinkButton } from "./telegram";
 import fa from "../../../messages/portal/fa.json";
 import en from "../../../messages/portal/en.json";
 import type { Locale } from "./access";
@@ -111,15 +112,13 @@ function accountUrl(l: Locale) {
   return siteUrl(`/${l}/portal/account`);
 }
 
-/** Plain text with an optional link button. */
-export async function reply(chatId: string, text: string, button?: { text: string; url: string }) {
-  const url = button && new URL(button.url);
-  const usable = url && url.protocol === "https:" && url.hostname.includes(".");
-  await baleApi("sendMessage", {
-    chat_id: chatId,
-    text,
-    ...(usable ? { reply_markup: { inline_keyboard: [[button]] } } : {}),
-  });
+/** Plain text with an optional button; portal links open as the Mini App. */
+export async function reply(chatId: string, text: string, button?: LinkButton) {
+  const send = (b?: InlineButton) =>
+    baleApi("sendMessage", { chat_id: chatId, text, ...(b ? { reply_markup: { inline_keyboard: [[b]] } } : {}) });
+  if (!button || !isPublicHttps(button.url)) return void (await send());
+  const rich = inlineButton(button, "bale", chatId);
+  await sendWithFallback({ inline_keyboard: [[rich]] }, { inline_keyboard: [[button]] }, (k) => send(k?.inline_keyboard[0][0]));
 }
 
 export async function handleUpdate(update: BaleUpdate) {

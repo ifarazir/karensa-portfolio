@@ -1,6 +1,6 @@
 import "server-only";
 import { deflateSync } from "node:zlib";
-import { escapeHtml } from "./email";
+import { escapeHtml, siteUrl } from "./email";
 
 /**
  * Team alerts in Telegram. Each alert is a card: sent as an HTML widget
@@ -177,16 +177,75 @@ function caption(card: TelegramCard) {
 
 /* ------------------------------- send ------------------------------- */
 
+/* --------------------------- link buttons --------------------------- */
+
+export type Messenger = "telegram" | "bale";
+export type LinkButton = { text: string; url: string };
+export type InlineButton = { text: string; url: string } | { text: string; web_app: { url: string } };
+export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
+
+/**
+ * A portal page as the messenger's Mini App opens it: through the login page,
+ * which signs in with the launch data (or skips ahead when already signed in)
+ * and then goes on to `next`. `miniapp` tells the page which messenger it's in,
+ * since Bale, unlike Telegram, leaves no mark in the URL. Null for any link
+ * that isn't a portal page on this site.
+ */
+export function miniAppUrl(url: string, app: Messenger): string | null {
+  if (!isPublicHttps(url)) return null;
+  const u = new URL(url);
+  if (u.origin !== new URL(siteUrl("/")).origin) return null;
+  const m = /^\/(fa|en)\/portal(?:\/|$)/.exec(u.pathname);
+  if (!m) return null;
+  const login = `/${m[1]}/portal/login`;
+  const entry = new URL(siteUrl(login));
+  entry.searchParams.set("miniapp", app);
+  if (u.pathname !== login) entry.searchParams.set("next", u.pathname + u.search + u.hash);
+  return entry.href;
+}
+
+/**
+ * A link button that opens the portal inside the messenger as a Mini App.
+ * Mini App buttons only work in private chats (group ids are negative), so
+ * groups, and links that leave the portal, keep a plain link.
+ */
+export function inlineButton(b: LinkButton, app?: Messenger, chatId?: string | null): InlineButton {
+  const web = app && chatId && !chatId.startsWith("-") ? miniAppUrl(b.url, app) : null;
+  return web ? { text: b.text, web_app: { url: web } } : { text: b.text, url: b.url };
+}
+
+const hasWebApp = (k: InlineKeyboard | undefined) => Boolean(k?.inline_keyboard.flat().some((b) => "web_app" in b));
+
+/**
+ * Sends with Mini App buttons, and again with plain links if the messenger
+ * refuses them (an older client setup, a chat type that doesn't allow them),
+ * so an alert never gets lost over its buttons.
+ */
+export async function sendWithFallback(
+  rich: InlineKeyboard | undefined,
+  plain: InlineKeyboard | undefined,
+  send: (markup: InlineKeyboard | undefined) => Promise<unknown>,
+) {
+  try {
+    await send(rich);
+  } catch (err) {
+    if (!hasWebApp(rich)) throw err;
+    console.warn("[portal] mini app buttons refused, sending links:", err);
+    await send(plain);
+  }
+}
+
 /**
  * The card's link buttons as an inline keyboard (Bale takes the same shape).
+ * With `app` and a private `chatId`, portal links open as the Mini App.
  * Telegram refuses the whole message over one bad button URL (e.g. localhost).
  */
-export function keyboard(card: TelegramCard) {
-  const buttons = card.buttons.filter((b) => isPublicHttps(b.url));
+export function keyboard(card: TelegramCard, app?: Messenger, chatId?: string | null): InlineKeyboard | undefined {
+  const buttons = card.buttons.filter((b) => isPublicHttps(b.url)).map((b) => inlineButton(b, app, chatId));
   if (!buttons.length) return undefined;
   const [first, ...rest] = buttons;
   // The main action gets a full row; the others share the next one.
-  return { inline_keyboard: [[{ text: first.text, url: first.url }], ...(rest.length ? [rest] : [])] };
+  return { inline_keyboard: [[first], ...(rest.length ? [rest] : [])] };
 }
 
 export async function telegramApi<T = unknown>(method: string, body: Record<string, unknown> = {}) {
@@ -254,7 +313,7 @@ export async function sendTelegramCard(
 ) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token || !chatId) return;
-  const reply_markup = keyboard(card);
+  const reply_markup = keyboard(card, "telegram", chatId);
 
   // Widgets only work in private chats; group ids are negative.
   const html = Date.now() > widgetsBlockedUntil && !chatId.startsWith("-") ? fittedWidget(card) : null;
@@ -275,13 +334,15 @@ export async function sendTelegramCard(
   }
 
   try {
-    await call("sendMessage", token, {
-      chat_id: chatId,
-      text: textMessage(card),
-      parse_mode: "HTML",
-      link_preview_options: { is_disabled: true },
-      ...(reply_markup ? { reply_markup } : {}),
-    });
+    await sendWithFallback(reply_markup, keyboard(card), (markup) =>
+      call("sendMessage", token, {
+        chat_id: chatId,
+        text: textMessage(card),
+        parse_mode: "HTML",
+        link_preview_options: { is_disabled: true },
+        ...(markup ? { reply_markup: markup } : {}),
+      }),
+    );
   } catch (err) {
     if (opts.throwErrors) throw err;
     console.error("[portal] telegram failed:", err);

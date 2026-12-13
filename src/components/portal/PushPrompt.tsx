@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { sendPushTest } from "@/lib/portal/actions/account";
-import { inTelegram } from "@/lib/portal/miniapp";
+import { inMiniApp } from "@/lib/portal/miniapp";
 import { usePushDevice } from "./usePushDevice";
 
 const DISMISSED = "karensa:push-prompt-dismissed";
@@ -34,7 +34,7 @@ export default function PushPrompt({ publicKey }: { publicKey: string }) {
       /* private mode */
     }
     // Inside Telegram's in-app browser web push doesn't work.
-    setVisible(Date.now() - dismissed > SNOOZE_MS && !inTelegram());
+    setVisible(Date.now() - dismissed > SNOOZE_MS && !inMiniApp());
   }, []);
 
   if (!visible || support === "checking" || support === "unsupported" || permission === "denied") return null;

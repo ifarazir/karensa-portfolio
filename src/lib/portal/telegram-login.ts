@@ -4,7 +4,7 @@ import { and, eq, gt, lt } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { Locale } from "./access";
 import { deviceLabel } from "./push";
-import { telegramApi } from "./telegram";
+import { telegramApi, type Messenger } from "./telegram";
 import { botUsername, ensureWebhook, reply, tr } from "./telegram-link";
 import { siteUrl } from "./email";
 
@@ -96,15 +96,16 @@ export async function consumeLogin(secret: string) {
 /* ----------------------------- mini app ----------------------------- */
 
 /**
- * Checks Telegram.WebApp.initData (the Mini App launch data) against the bot
- * token, as https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
- * describes, and returns the Telegram user id. Launch data older than a day is refused.
+ * Checks the Mini App launch data (Telegram.WebApp.initData, or Bale.WebApp.initData,
+ * which Bale signs the same way with its own bot token) as
+ * https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
+ * describes, and returns the messenger's user id. Launch data older than a day is refused.
  */
-export function verifyInitData(initData: string, maxAgeSeconds = 24 * 60 * 60) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+export function verifyInitData(initData: string, messenger: Messenger = "telegram", maxAgeSeconds = 24 * 60 * 60) {
+  const token = messenger === "bale" ? process.env.BALE_BOT_TOKEN : process.env.TELEGRAM_BOT_TOKEN;
   if (!token || !initData || initData.length > 8192) return null;
   const params = new URLSearchParams(initData);
-  const given = params.get("hash");
+  const given = params.get("hash")?.toLowerCase();
   if (!given || !/^[0-9a-f]{64}$/.test(given)) return null;
   params.delete("hash");
   const check = [...params.entries()]
@@ -125,16 +126,17 @@ export function verifyInitData(initData: string, maxAgeSeconds = 24 * 60 * 60) {
 }
 
 /**
- * The portal user linked to the Telegram account that opened the Mini App.
- * A private chat's id is the Telegram user id, so it matches telegramChatId.
+ * The portal user linked to the messenger account that opened the Mini App.
+ * A private chat's id is the user's id, so it matches the stored chat id.
  */
-export async function miniAppUserId(initData: string) {
-  const telegramId = verifyInitData(initData);
-  if (!telegramId) return { error: "invalid" as const };
+export async function miniAppUserId(initData: string, messenger: Messenger = "telegram") {
+  const messengerId = verifyInitData(initData, messenger);
+  if (!messengerId) return { error: "invalid" as const };
+  const chatColumn = messenger === "bale" ? schema.user.baleChatId : schema.user.telegramChatId;
   const [u] = await db
     .select({ id: schema.user.id })
     .from(schema.user)
-    .where(and(eq(schema.user.telegramChatId, telegramId), eq(schema.user.active, true)));
+    .where(and(eq(chatColumn, messengerId), eq(schema.user.active, true)));
   return u ? { userId: u.id } : { error: "not_linked" as const };
 }
 
