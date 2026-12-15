@@ -21,6 +21,16 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return { beforeFiles: [{ source: '/', destination: '/fa' }], afterFiles: [], fallback: [] };
   },
+  // Files in public/files are shared by direct link or QR code only; keep them
+  // out of search results. A PDF has no <meta> tag, so this header is the only way.
+  async headers() {
+    return [
+      {
+        source: '/files/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }],
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);
