@@ -13,6 +13,22 @@ const STUDIO_URL = "https://karensastudio.com/";
 
 type Status = "idle" | "loading" | "success" | "error";
 
+// The server drops messages sent sooner than this after the token was issued.
+const MIN_FILL_MS = 3_000;
+
+type FormToken = { value: string; receivedAt: number };
+
+async function fetchFormToken(): Promise<FormToken | null> {
+  try {
+    const res = await fetch("/api/contact", { cache: "no-store" });
+    if (!res.ok) return null;
+    const { token } = await res.json();
+    return typeof token === "string" ? { value: token, receivedAt: Date.now() } : null;
+  } catch {
+    return null;
+  }
+}
+
 type ContactProps = {
   /** Overrides for pages that use the form for something specific, like a product demo. */
   title?: string;
@@ -24,6 +40,13 @@ export default function Contact({ title, subtitle, subject }: ContactProps = {})
   const t = useTranslations();
   const [status, setStatus] = useState<Status>("idle");
   const subjectRef = useRef<HTMLInputElement>(null);
+  const tokenRef = useRef<FormToken | null>(null);
+
+  useEffect(() => {
+    fetchFormToken().then((token) => {
+      tokenRef.current = token;
+    });
+  }, []);
 
   // A link like /fa?subject=...#contact pre-fills the subject field.
   useEffect(() => {
@@ -38,11 +61,24 @@ export default function Contact({ title, subtitle, subject }: ContactProps = {})
 
     setStatus("loading");
     try {
+      const token = tokenRef.current ?? (await fetchFormToken());
+      if (!token) throw new Error("No form token");
+      tokenRef.current = token;
+
+      // Someone fast with autofill could beat the server's minimum; wait it out
+      // rather than have the message dropped as spam.
+      const wait = MIN_FILL_MS + 250 - (Date.now() - token.receivedAt);
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, token: token.value }),
       });
+      if (res.status === 409) {
+        // The page sat open for days; fetch a fresh token so a retry goes through.
+        tokenRef.current = await fetchFormToken();
+      }
       if (!res.ok) throw new Error("Request failed");
       setStatus("success");
       form.reset();
@@ -140,7 +176,19 @@ export default function Contact({ title, subtitle, subject }: ContactProps = {})
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <form onSubmit={handleSubmit} className="relative flex flex-col gap-4">
+                {/* Honeypot: invisible to people and screen readers, filled in by bots. */}
+                <div aria-hidden="true" className="sr-only">
+                  <label htmlFor="website">Website</label>
+                  <input
+                    id="website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    defaultValue=""
+                  />
+                </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="name" className="text-sm font-medium">
