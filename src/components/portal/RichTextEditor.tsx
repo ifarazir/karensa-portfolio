@@ -55,6 +55,8 @@ const ALIGN_ICON: Record<(typeof ALIGNS)[number], LucideIcon> = {
 
 type Dir = "ltr" | "rtl";
 
+export type RichTextControl = { setHtml: (html: string) => void };
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     blockDirection: {
@@ -146,6 +148,8 @@ export default function RichTextEditor({
   invalid = false,
   stickyToolbar = true,
   uploadUrl,
+  onChange,
+  controlRef,
 }: {
   name: string;
   id?: string;
@@ -160,6 +164,10 @@ export default function RichTextEditor({
   stickyToolbar?: boolean;
   /** Where pasted, dropped or picked images are uploaded; no images without it. */
   uploadUrl?: string;
+  /** Called with the editor's HTML ("" when empty) after every change. */
+  onChange?: (html: string) => void;
+  /** Lets the parent replace the whole text, as one step Ctrl+Z can undo. */
+  controlRef?: React.RefObject<RichTextControl | null>;
 }) {
   const t = useTranslations("portal.editor");
   const [html, setHtml] = useState(defaultValue);
@@ -171,6 +179,8 @@ export default function RichTextEditor({
   const markupUploads = useRef(new Set<string>());
   const htmlRef = useRef(html);
   htmlRef.current = html;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   // An image marked up twice, or marked up and then undone, leaves uploads nothing points to.
   // Only this editor's own markup uploads are removed, and only those absent from its final text,
@@ -338,7 +348,11 @@ export default function RichTextEditor({
         return true;
       },
     },
-    onUpdate: ({ editor }) => setHtml(editor.isEmpty ? "" : editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      const value = editor.isEmpty ? "" : editor.getHTML();
+      setHtml(value);
+      onChangeRef.current?.(value);
+    },
     onTransaction: ({ transaction }) => {
       // Content inserted right before the image (assoc 1) pushes it along rather than replacing it.
       if (annotatingPos.current !== null && transaction.docChanged) {
@@ -346,6 +360,18 @@ export default function RichTextEditor({
       }
     },
   });
+
+  useEffect(() => {
+    if (!controlRef || !editor) return;
+    controlRef.current = {
+      setHtml: (value) => {
+        editor.chain().focus().setContent(value, { emitUpdate: true }).run();
+      },
+    };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef, editor]);
 
   return (
     <div

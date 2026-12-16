@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
-import { Bug, Check, CircleHelp, History, PenLine, Sparkles, Trash2 } from "lucide-react";
+import { Bug, Check, CircleHelp, History, Loader2, PenLine, Sparkles, Trash2, WandSparkles } from "lucide-react";
 import { toast } from "sonner";
-import RichTextEditor from "@/components/portal/RichTextEditor";
+import RichTextEditor, { type RichTextControl } from "@/components/portal/RichTextEditor";
 import { Field } from "@/components/portal/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,11 +13,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { rewriteRequestDescription, suggestRequestTitle, type AiResult } from "@/lib/portal/actions/ai";
 import { DRAFT_PREFIX, DRAFT_STATUS_SLOT, readDraft, removeDraft, type RequestDraft, writeDraft } from "@/lib/portal/drafts";
+import { cn } from "@/lib/utils";
 
 const TYPE_ICON = { feature: Sparkles, bug: Bug, change: PenLine, question: CircleHelp } as const;
 
 const SAVE_DELAY_MS = 800;
+
+/** True when the editor's HTML has any words in it (an image alone doesn't count). */
+const hasText = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() !== "";
 // Images inserted into the editor fire no input event; a cheap poll catches them.
 const POLL_MS = 3000;
 
@@ -53,6 +58,18 @@ export default function RequestDraftFields({
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+
+  const titleRef = useRef<HTMLInputElement>(null);
+  const editorRef = useRef<RichTextControl | null>(null);
+  const [titleEmpty, setTitleEmpty] = useState(true);
+  const [description, setDescription] = useState("");
+  const [aiBusy, setAiBusy] = useState<"title" | "description" | null>(null);
+
+  // The fields remount whenever a draft is applied or discarded; follow their new values.
+  useEffect(() => {
+    setTitleEmpty(!initial?.title.trim());
+    setDescription(initial?.description ?? "");
+  }, [version, initial]);
 
   const snapshot = useCallback((form: HTMLFormElement | null | undefined) => {
     if (!form) return null;
@@ -167,6 +184,69 @@ export default function RequestDraftFields({
     });
   }
 
+  function aiError(res: Extract<AiResult, { ok: false }>) {
+    toast.error(t(`request.ai.errors.${res.error}`));
+  }
+
+  async function suggestTitle() {
+    const input = titleRef.current;
+    if (!input || aiBusy) return;
+    if (input.value.trim()) return void toast(t("request.ai.titleFilled"));
+    if (!hasText(description)) return void toast(t("request.ai.needDescription"));
+    const type = new FormData(rootRef.current?.closest("form") ?? undefined).get("type");
+    setAiBusy("title");
+    try {
+      const res = await suggestRequestTitle({ locale, projectId, type: String(type ?? ""), description });
+      if (!res.ok) return aiError(res);
+      // Typed into while waiting: keep what the user wrote.
+      if (input.value.trim()) return;
+      input.value = res.text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      setTitleEmpty(false);
+      toast.success(t("request.ai.titleDone"), {
+        action: {
+          label: t("request.draft.undo"),
+          onClick: () => {
+            input.value = "";
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            setTitleEmpty(true);
+          },
+        },
+      });
+    } catch {
+      toast.error(t("request.ai.errors.failed"));
+    } finally {
+      setAiBusy(null);
+    }
+  }
+
+  async function rewriteDescription() {
+    if (aiBusy || !editorRef.current) return;
+    if (!hasText(description)) return void toast(t("request.ai.needDescription"));
+    const before = description;
+    setAiBusy("description");
+    try {
+      const res = await rewriteRequestDescription({ locale, projectId, description: before });
+      if (!res.ok) return aiError(res);
+      editorRef.current?.setHtml(res.text);
+      rootRef.current?.dispatchEvent(new Event("change", { bubbles: true }));
+      toast.success(t("request.ai.rewriteDone"), {
+        duration: 10_000,
+        action: {
+          label: t("request.draft.undo"),
+          onClick: () => {
+            editorRef.current?.setHtml(before);
+            rootRef.current?.dispatchEvent(new Event("change", { bubbles: true }));
+          },
+        },
+      });
+    } catch {
+      toast.error(t("request.ai.errors.failed"));
+    } finally {
+      setAiBusy(null);
+    }
+  }
+
   const when = (ms: number) => {
     const d = new Date(ms);
     const sameDay = d.toDateString() === new Date().toDateString();
@@ -249,8 +329,22 @@ export default function RequestDraftFields({
           </RadioGroup>
         </fieldset>
 
-        <Field label={t("request.title")} htmlFor="title">
+        <Field
+          label={t("request.title")}
+          htmlFor="title"
+          action={
+            <AiButton
+              label={t("request.ai.title")}
+              ready={titleEmpty && hasText(description)}
+              busy={aiBusy === "title"}
+              disabled={aiBusy !== null}
+              onClick={suggestTitle}
+            />
+          }
+        >
           <Input
+            ref={titleRef}
+            onInput={(e) => setTitleEmpty(!e.currentTarget.value.trim())}
             id="title"
             name="title"
             required
@@ -261,8 +355,23 @@ export default function RequestDraftFields({
           />
         </Field>
 
-        <Field label={t("request.description")} htmlFor="description" optional={t("request.descriptionOptional")}>
+        <Field
+          label={t("request.description")}
+          htmlFor="description"
+          optional={t("request.descriptionOptional")}
+          action={
+            <AiButton
+              label={t("request.ai.rewrite")}
+              ready={hasText(description)}
+              busy={aiBusy === "description"}
+              disabled={aiBusy !== null}
+              onClick={rewriteDescription}
+            />
+          }
+        >
           <RichTextEditor
+            controlRef={editorRef}
+            onChange={setDescription}
             id="description"
             name="description"
             label={t("request.description")}
@@ -296,5 +405,40 @@ export default function RequestDraftFields({
           slot,
         )}
     </div>
+  );
+}
+
+/**
+ * An icon button for an AI helper. When its field isn't ready it stays
+ * clickable and the click explains why, instead of a silent disabled button.
+ */
+function AiButton({
+  label,
+  ready,
+  busy,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  ready: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const Icon = busy ? Loader2 : WandSparkles;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      title={label}
+      aria-label={label}
+      aria-busy={busy}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn("size-8 shrink-0 text-violet-600 hover:text-violet-700 dark:text-violet-400", !ready && "opacity-45")}
+    >
+      <Icon className={cn("size-4", busy && "animate-spin")} aria-hidden />
+    </Button>
   );
 }

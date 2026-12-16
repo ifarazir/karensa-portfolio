@@ -341,7 +341,21 @@
     "mergeSubmit": "Merge",
     "merged": "Request merged.",
     "mergedInto": "This request was merged into {ref} and continues there.",
-    "openMergedInto": "Go to {ref}"
+    "openMergedInto": "Go to {ref}",
+    "ai": {
+      "title": "Write a title with AI",
+      "rewrite": "Tidy up the text with AI",
+      "titleDone": "Title written from the description.",
+      "rewriteDone": "Description tidied up.",
+      "titleFilled": "The title is already filled in. Clear it to get a new one.",
+      "needDescription": "Write the description first.",
+      "errors": {
+        "unavailable": "AI isn't set up on the portal yet.",
+        "failed": "The AI didn't answer. Try again.",
+        "busy": "Too many requests. Try again in a minute.",
+        "empty": "Write the description first."
+      }
+    }
   },
   "task": {
     "newTitle": "New task",

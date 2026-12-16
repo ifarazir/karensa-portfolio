@@ -130,6 +130,7 @@ export function Field({
   htmlFor,
   optional,
   hint,
+  action,
   children,
   className,
 }: {
@@ -137,15 +138,27 @@ export function Field({
   htmlFor?: string;
   optional?: string;
   hint?: React.ReactNode;
+  /** A small control at the end of the label row, such as an AI helper. */
+  action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <div className={cn("grid gap-2", className)}>
-      <Label htmlFor={htmlFor}>
-        {label}
-        {optional && <span className="ms-1 font-normal text-muted-foreground">({optional})</span>}
-      </Label>
+      {action ? (
+        <div className="flex min-h-8 items-center justify-between gap-2">
+          <Label htmlFor={htmlFor}>
+            {label}
+            {optional && <span className="ms-1 font-normal text-muted-foreground">({optional})</span>}
+          </Label>
+          {action}
+        </div>
+      ) : (
+        <Label htmlFor={htmlFor}>
+          {label}
+          {optional && <span className="ms-1 font-normal text-muted-foreground">({optional})</span>}
+        </Label>
+      )}
       {children}
       {hint && <p className="text-xs leading-5 text-muted-foreground">{hint}</p>}
     </div>
