@@ -42,6 +42,8 @@ export const user = pgTable("user", {
   baleLinkedAt: timestamp("bale_linked_at"),
   baleLinkToken: text("bale_link_token").unique(),
   baleLinkExpiresAt: timestamp("bale_link_expires_at"),
+  // Email topics the user switched off on the account page (EMAIL_TOPICS). Empty: every email.
+  emailOff: text("email_off").array().$type<EmailTopic[]>().notNull().default(sql`'{}'::text[]`),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -104,6 +106,13 @@ export const verification = pgTable(
 
 export const USER_ROLES = ["admin", "staff", "client"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+
+/**
+ * Kinds of notification email a user can turn off. Invitations and password
+ * resets are not among them: those always go out.
+ */
+export const EMAIL_TOPICS = ["project", "request", "questions", "task", "assigned", "comment"] as const;
+export type EmailTopic = (typeof EMAIL_TOPICS)[number];
 
 export const PROJECT_STATUSES = ["active", "paused", "archived"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];

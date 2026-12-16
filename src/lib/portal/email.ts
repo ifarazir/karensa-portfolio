@@ -51,12 +51,16 @@ function footer(locale: Locale) {
     : `Sent by Karensa Studio (${site}) because you have, or were invited to, an account on our client portal.`;
 }
 
-function renderText({ locale, heading, paragraphs, quote, cta, footnote }: EmailContent) {
+/** Where a notification's recipient can switch that kind of email off. */
+const manageUrl = (locale: Locale) => siteUrl(`/${locale}/portal/account#email`);
+
+function renderText({ locale, heading, paragraphs, quote, cta, footnote }: EmailContent, manage: boolean) {
   const parts = [heading, ...paragraphs];
   if (quote) parts.push(quote);
   if (cta) parts.push(`${cta.label}:\n${cta.url}`);
   if (footnote) parts.push(footnote);
   parts.push("—", footer(locale));
+  if (manage) parts.push(`${strings(locale).manage}:\n${manageUrl(locale)}`);
   return parts.join("\n\n");
 }
 
@@ -79,6 +83,7 @@ function strings(locale: Locale) {
         tagline: "پنل مشتریان",
         fallback: "اگر دکمه باز نشد، این نشانی را در مرورگر باز کنید:",
         reply: "سؤالی دارید؟ کافی است به همین ایمیل پاسخ دهید.",
+        manage: "تنظیم ایمیل‌های اعلان",
         year: new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).format(new Date()),
       }
     : {
@@ -86,11 +91,12 @@ function strings(locale: Locale) {
         tagline: "Client portal",
         fallback: "If the button doesn't work, paste this link into your browser:",
         reply: "Questions? Just reply to this email.",
+        manage: "Email notification settings",
         year: String(new Date().getFullYear()),
       };
 }
 
-function render({ locale, heading, paragraphs, quote, cta, footnote }: EmailContent, subject: string) {
+function render({ locale, heading, paragraphs, quote, cta, footnote }: EmailContent, subject: string, manage: boolean) {
   const rtl = locale === "fa";
   const dir = rtl ? "rtl" : "ltr";
   const align = rtl ? "right" : "left";
@@ -190,6 +196,7 @@ ${rtl ? `<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400
   <tr><td dir="${dir}" style="padding:28px 8px 0;text-align:${align}">
     <p style="margin:0 0 10px;font-size:13px;line-height:1.8;color:${C.body}">${s.reply}</p>
     <p style="margin:0 0 10px;font-size:11px;line-height:1.8;color:${C.muted}">${escapeHtml(footer(locale))}</p>
+    ${manage ? `<p style="margin:0 0 10px;font-size:11px;line-height:1.8;color:${C.muted}"><a href="${escapeHtml(manageUrl(locale))}" target="_blank" style="color:${C.muted};text-decoration:underline">${s.manage}</a></p>` : ""}
     <p style="margin:0;font-size:11px;line-height:1.8;color:${C.muted}">© ${s.year} ${s.brand} · <a href="${escapeHtml(home)}" target="_blank" style="color:${C.muted};text-decoration:underline">${escapeHtml(site)}</a></p>
   </td></tr>
 
@@ -211,8 +218,9 @@ export async function sendEmail(
    */
   opts: { transactional?: boolean } = {},
 ) {
-  const html = render(content, subject);
-  const text = renderText(content);
+  const manage = !opts.transactional;
+  const html = render(content, subject, manage);
+  const text = renderText(content, manage);
   const headers: Record<string, string> = opts.transactional
     ? {}
     : { "List-Unsubscribe": `<mailto:${UNSUBSCRIBE_MAILTO}?subject=unsubscribe>` };

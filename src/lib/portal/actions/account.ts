@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getCurrentUser, requireUser } from "../access";
 import { db, schema } from "../db";
+import { EMAIL_TOPICS, type EmailTopic } from "../db/schema";
 import { localeOf, str, UUID_RE, type FormState } from "../form";
 import { parseSubscription, saveSubscription, sendPush, vapidKeys } from "../push";
 import { telegramApi } from "../telegram";
@@ -22,6 +23,21 @@ export async function updateProfile(_prev: FormState, form: FormData): Promise<F
   await db.update(schema.user).set({ name, locale, updatedAt: new Date() }).where(eq(schema.user.id, user.id));
   revalidatePath("/[locale]/portal", "layout");
   return { ok: "saved" };
+}
+
+/** Turns one kind of notification email on or off for the signed-in user. */
+export async function setEmailTopic(topic: EmailTopic, on: boolean): Promise<{ ok: true } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "generic" };
+  if (!EMAIL_TOPICS.includes(topic)) return { error: "generic" };
+  const col = schema.user.emailOff;
+  // In SQL, so two quick toggles can't overwrite each other.
+  const next = on
+    ? sql`array_remove(${col}, ${topic})`
+    : sql`array_append(array_remove(${col}, ${topic}), ${topic})`;
+  await db.update(schema.user).set({ emailOff: next, updatedAt: new Date() }).where(eq(schema.user.id, user.id));
+  revalidatePath("/[locale]/portal/account", "page");
+  return { ok: true };
 }
 
 export async function telegramLink(): Promise<{ url: string; minutes: number } | { error: string }> {

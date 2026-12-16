@@ -6,7 +6,7 @@ import { sendEmail, siteUrl } from "./email";
 import fa from "../../../messages/portal/fa.json";
 import en from "../../../messages/portal/en.json";
 import type { Locale } from "./access";
-import type { Answers, FieldChange, Priority, Project, PushSubscription, Question, Request, RequestType, TaskStatus, User } from "./db/schema";
+import type { Answers, EmailTopic, FieldChange, Priority, Project, PushSubscription, Question, Request, RequestType, TaskStatus, User } from "./db/schema";
 import { fmtDate, fmtNum } from "./format";
 import { cardToPush, sendPush, subscriptionsOf } from "./push";
 import { richTextToPlain } from "./richtext";
@@ -22,7 +22,7 @@ import { sendToGroup } from "./telegram-group";
  * whatever the client may see also goes to the project's Telegram group.
  */
 
-type Recipient = Pick<User, "id" | "email" | "name" | "locale" | "telegramChatId" | "baleChatId">;
+type Recipient = Pick<User, "id" | "email" | "name" | "locale" | "telegramChatId" | "baleChatId" | "emailOff">;
 type T = ReturnType<typeof tr>;
 
 function tr(locale: Locale) {
@@ -36,6 +36,7 @@ const recipientCols = {
   locale: schema.user.locale,
   telegramChatId: schema.user.telegramChatId,
   baleChatId: schema.user.baleChatId,
+  emailOff: schema.user.emailOff,
 };
 
 async function clientRecipients(projectId: string): Promise<Recipient[]> {
@@ -101,7 +102,8 @@ const taskUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/tasks/${id}`);
 const projectUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/projects/${id}`);
 
 /**
- * Sends each recipient their email and, if they set them up, their Telegram
+ * Sends each recipient their email (unless they turned `topic` off on the
+ * account page) and, if they set them up, their Telegram
  * and Bale cards and a push to each of their devices.
  * `team` also posts the card (in Persian) to the team chats; a recipient whose
  * own chat is a team chat then isn't sent it twice. `group` posts it to that
@@ -110,6 +112,7 @@ const projectUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/projects/${i
  */
 async function deliver(
   list: Recipient[],
+  topic: EmailTopic,
   email: ((r: Recipient, l: Locale, t: T) => Promise<void>) | null,
   card: ((l: Locale, t: T) => TelegramCard) | null,
   opts: { team?: boolean; group?: Project } = {},
@@ -128,7 +131,7 @@ async function deliver(
       const bale = r.baleChatId && r.baleChatId !== baleTeam ? r.baleChatId : null;
       const c = card && (chat || bale || subs.length) ? card(l, t) : null;
       await Promise.all([
-        email?.(r, l, t),
+        r.emailOff.includes(topic) ? undefined : email?.(r, l, t),
         c && chat ? sendTelegramCard(c, chat) : undefined,
         c && bale ? sendBaleCard(c, bale) : undefined,
         c && subs.length ? sendPush(subs, cardToPush(c)).catch((err) => console.error("[portal] push:", err)) : undefined,
@@ -233,6 +236,7 @@ export async function notifyAddedToProject(u: Pick<User, "id">, project: Project
   const context = await projectContext(project);
   await deliver(
     [r],
+    "project",
     (r, l, t) =>
       sendEmail(r.email, t("email.addedSubject", { project: project.name }), {
         locale: l,
@@ -265,6 +269,7 @@ export async function notifyNewRequest(req: Request, project: Project, actor: Us
   const context = await projectContext(project);
   await deliver(
     list,
+    "request",
     (r, l, t) =>
       sendEmail(r.email, t("email.newRequestSubject", { project: project.name, title: req.title }), {
         locale: l,
@@ -302,6 +307,7 @@ export async function notifyRoundSent(
   const context = await projectContext(project);
   await deliver(
     list,
+    "questions",
     (r, l, t) =>
       sendEmail(r.email, t("email.roundSubject", { title: req.title }), {
         locale: l,
@@ -341,6 +347,7 @@ export async function notifyRoundAnswered(
   const answered = round.questions.filter((q) => round.answers[q.id] !== undefined).length;
   await deliver(
     list,
+    "questions",
     (r, l, t) =>
       sendEmail(r.email, t("email.answeredSubject", { title: req.title }), {
         locale: l,
@@ -385,6 +392,7 @@ export async function notifyRequestDecision(
   const converted = decision === "converted";
   await deliver(
     list,
+    "request",
     (r, l, t) =>
       sendEmail(
         r.email,
@@ -446,6 +454,7 @@ export async function notifyRequestEdited(
   const context = await projectContext(project);
   await deliver(
     list,
+    "request",
     (r, l, t) =>
       sendEmail(r.email, t("email.editedSubject", { title: req.title }), {
         locale: l,
@@ -492,6 +501,7 @@ export async function notifyRequestMerged(
   });
   await deliver(
     list,
+    "request",
     (r, l, t) =>
       sendEmail(r.email, t("email.mergedSubject", { title: source.title }), {
         locale: l,
@@ -528,6 +538,7 @@ export async function notifyTaskStatus(
   const context = await projectContext(project);
   await deliver(
     list,
+    "task",
     (r, l, t) => {
       const label = t(`taskStatus.${status}`);
       return sendEmail(r.email, t("email.taskStatusSubject", { title: task.title, status: label }), {
@@ -565,6 +576,7 @@ export async function notifyTaskReview(
   const text = changes ? richTextToPlain(changes) : "";
   await deliver(
     list,
+    "task",
     (r, l, t) =>
       sendEmail(
         r.email,
@@ -606,6 +618,7 @@ export async function notifyAssigned(item: Item, project: Project, actor: User, 
   const context = await projectContext(project);
   await deliver(
     [r],
+    "assigned",
     (r, l, t) =>
       sendEmail(r.email, t("email.assignedSubject", { title: item.title }), {
         locale: l,
@@ -649,6 +662,7 @@ export async function notifyComment(
 
   await deliver(
     list,
+    "comment",
     (r, l, t) =>
       sendEmail(r.email, t("email.commentSubject", { title: item.title }), {
         locale: l,

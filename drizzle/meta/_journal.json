@@ -85,6 +85,13 @@
       "when": 1796619890505,
       "tag": "0011_resource_onepassword",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797405643058,
+      "tag": "0012_email_prefs",
+      "breakpoints": true
     }
   ]
 }

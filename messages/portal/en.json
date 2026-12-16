@@ -775,6 +775,42 @@
     "baleDisconnected": "Bale disconnected.",
     "baleLinkedToast": "Bale connected.",
     "baleNotConfigured": "The Bale bot isn't set up on the server yet.",
+    "emailPrefs": "Email notifications",
+    "emailPrefsLead": "Switch off any kind of email you don't want. Invitations and password resets always go out. Telegram, Bale and browser notifications aren't affected.",
+    "emailOn": "You'll get these emails again.",
+    "emailOff": "You won't get these emails anymore.",
+    "emailTopics": {
+      "project": {
+        "title": "Added to a project",
+        "client": "When you're added to a project.",
+        "team": "When you're added to a project."
+      },
+      "request": {
+        "title": "Requests",
+        "client": "When the team accepts, declines, edits or merges one of your requests.",
+        "team": "When a client submits a new request."
+      },
+      "questions": {
+        "title": "Questions",
+        "client": "When the team asks you questions about a request.",
+        "team": "When a client answers your questions."
+      },
+      "task": {
+        "title": "Tasks",
+        "client": "When a task's status changes.",
+        "team": "When a client approves a task or asks for changes."
+      },
+      "assigned": {
+        "title": "Assignments",
+        "client": "When something is assigned to you.",
+        "team": "When a request or task is assigned to you."
+      },
+      "comment": {
+        "title": "Messages",
+        "client": "When the team posts a message on a request or task.",
+        "team": "When a client posts a message or a colleague writes an internal note."
+      }
+    },
     "errors": {
       "generic": "That didn't work. Try again.",
       "name_required": "Enter your name.",

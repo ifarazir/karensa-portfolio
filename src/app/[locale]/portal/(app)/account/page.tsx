@@ -6,6 +6,7 @@ import { ActionButton } from "@/components/portal/dialogs";
 import { PanelPage } from "@/components/portal/shell/SiteHeader";
 import SubmitButton from "@/components/portal/SubmitButton";
 import PushDevices from "@/components/portal/PushDevices";
+import EmailPrefs from "@/components/portal/EmailPrefs";
 import MessengerConnect from "@/components/portal/MessengerConnect";
 import { Badge, Field, PageHeader } from "@/components/portal/ui";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/portal/actions/account";
 import { baleConfigured } from "@/lib/portal/bale";
 import { db, schema } from "@/lib/portal/db";
+import { EMAIL_TOPICS } from "@/lib/portal/db/schema";
 import { fmtDate } from "@/lib/portal/format";
 import { vapidKeys } from "@/lib/portal/push";
 import { telegramConfigured } from "@/lib/portal/telegram-link";
@@ -71,6 +73,21 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
               <SubmitButton>{t("account.save")}</SubmitButton>
             </CardFooter>
           </ActionForm>
+        </Card>
+
+        <Card id="email" className="scroll-mt-20">
+          <CardHeader>
+            <CardTitle className="text-base">{t("account.emailPrefs")}</CardTitle>
+            <CardDescription className="leading-6">{t("account.emailPrefsLead")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <EmailPrefs
+              // Assignments only ever go to the team.
+              topics={user.role === "client" ? EMAIL_TOPICS.filter((x) => x !== "assigned") : EMAIL_TOPICS}
+              off={user.emailOff}
+              audience={user.role === "client" ? "client" : "team"}
+            />
+          </CardContent>
         </Card>
 
         <MessengerCard
