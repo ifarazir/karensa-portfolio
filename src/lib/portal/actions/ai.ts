@@ -12,6 +12,9 @@ export type AiResult = { ok: true; text: string } | { ok: false; error: "unavail
 
 const DESCRIPTION_CHARS = 8000;
 
+/** The site writes the ezafe after a silent h as ‌ی (صفحه‌ی); models like ٔ (صفحهٔ). */
+const fixEzafe = (text: string) => text.replace(/[هۀ]ٔ|ۀ/g, "ه\u200cی");
+
 async function guard(locale: string, projectId: string) {
   if (!UUID_RE.test(projectId)) throw new Error("invalid projectId");
   const user = await requireUser(asLocale(locale));
@@ -47,7 +50,7 @@ export async function suggestRequestTitle(input: {
       [
         "You write the title of a request a client files with a software studio.",
         "Write one short, specific title (ideally 4 to 10 words) that says what the client wants.",
-        "Write it in the same language as the request's description. For Persian, use standard written Persian with correct half-spaces (ZWNJ).",
+        "Write it in the same language as the request's description. For Persian, use standard written Persian with correct half-spaces (ZWNJ), and write the ezafe after a silent h as ‌ی (صفحه‌ی), never ٔ.",
         "Return only the title: no quotes, no trailing period, no prefix like 'Title:'.",
       ].join("\n"),
       [
@@ -60,7 +63,7 @@ export async function suggestRequestTitle(input: {
         .join("\n\n"),
       200,
     );
-    const title = unfence(raw)
+    const title = fixEzafe(unfence(raw))
       .split("\n")[0]
       .replace(/^(title|عنوان)\s*[:：]\s*/i, "")
       .replace(/^["'«“]+|["'»”.]+$/g, "")
@@ -97,7 +100,7 @@ export async function rewriteRequestDescription(input: {
       [
         "You copy-edit a request a client wrote for a software studio. The text is HTML from a rich-text editor.",
         "Rewrite the wording so it reads clean, clear and polite in standard written language: fix slang, colloquial or spoken forms, dialect, typos, punctuation and messy sentences.",
-        "Keep the same language. For Persian, write standard written Persian (not spoken forms like «میخوام»، «اینو»، «بشه») with correct half-spaces (ZWNJ) and Persian punctuation.",
+        "Keep the same language. For Persian, write standard written Persian (not spoken forms like «میخوام»، «اینو»، «بشه») with correct half-spaces (ZWNJ) and Persian punctuation. Write the ezafe after a silent h as ‌ی (صفحه‌ی), never ٔ.",
         "Keep every fact, request, number, name, link and technical term. Do not add new information, opinions, greetings or a summary. Do not translate.",
         "Keep the HTML structure: the same kinds of blocks (p, h2, h3, ul, ol, li, blockquote, pre), their dir and style attributes, links and inline formatting. You may split a long run-on paragraph or turn an obvious list into a list.",
         "Leave tokens like [[IMG0]] exactly as they are, in the same place.",
@@ -106,7 +109,7 @@ export async function rewriteRequestDescription(input: {
       masked,
       8000,
     );
-    let out = sanitizeRichText(unfence(raw));
+    let out = sanitizeRichText(fixEzafe(unfence(raw)));
     images.forEach((tag, i) => {
       out = out.includes(token(i)) ? out.split(token(i)).join(tag) : `${out}<p dir="auto">${tag}</p>`;
     });
