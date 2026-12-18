@@ -100,7 +100,8 @@ export async function saveWallet(_prev: FormState, form: FormData): Promise<Form
   if (!UUID_RE.test(brandId)) return { error: "not_found" };
 
   const provider = current?.provider ?? oneOf(str(form, "provider", 20), WALLET_PROVIDERS, "kavenegar");
-  const apiKey = str(form, "apiKey", 4000).replace(/\s+/g, "");
+  // Arvan's panel shows keys as "Apikey <uuid>": drop that prefix (readBalance adds it back), then any stray whitespace.
+  const apiKey = str(form, "apiKey", 4000).replace(/^apikey\s+/i, "").replace(/\s+/g, "");
   if (!current && !apiKey) return { error: "key_required" };
   const accountId = provider === "liara" ? optStr(form, "accountId", 64) : null;
   if (accountId && !/^[0-9a-f]{24}$/i.test(accountId)) return { error: "bad_team_id" };

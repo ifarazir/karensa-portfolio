@@ -68,7 +68,7 @@ export async function readBalance(provider: WalletProvider, apiKey: string, acco
       return rialToToman(num(body, "entries", "remaincredit"));
     }
     case "arvan": {
-      const headers = { authorization: apiKey.startsWith("Apikey ") ? apiKey : `Apikey ${apiKey}` };
+      const headers = { authorization: `Apikey ${apiKey.replace(/^apikey\s*/i, "")}` };
       const body = await getJson("https://napi.arvancloud.ir/resid/v1/wallets/me", headers);
       const data = (body as { data?: Record<string, unknown> })?.data ?? {};
       let total: number;

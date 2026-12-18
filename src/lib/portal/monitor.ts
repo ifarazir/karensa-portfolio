@@ -1,5 +1,5 @@
 import "server-only";
-import { eq, lte } from "drizzle-orm";
+import { and, eq, isNull, lt, lte, or } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { BrandWallet } from "./db/schema";
 import { daysUntil } from "./format";
@@ -53,25 +53,39 @@ export async function checkWallet(w: BrandWallet): Promise<BrandWallet> {
     if (!(err instanceof WalletReadError)) console.error("[portal] wallet read:", err);
   }
   const low = error === null && balance !== null && w.minBalance !== null && balance < w.minBalance;
-  const alert = low && (!w.alertedAt || Date.now() - w.alertedAt.getTime() > REALERT_MS);
-  const [row] = await db
+  let [row] = await db
     .update(schema.brandWallet)
     .set({
       balance,
       error,
       checkedAt: new Date(),
-      // Topped up: the next drop warns at once. A failed read changes nothing.
-      alertedAt: alert ? new Date() : low || error ? w.alertedAt : null,
+      // Topped up: the next drop warns at once. Low or a failed read: left as it is.
+      ...(low || error ? {} : { alertedAt: null }),
     })
     .where(eq(schema.brandWallet.id, w.id))
     .returning();
-  if (alert && row) {
-    const [brand] = await db
-      .select({ id: schema.brand.id, name: schema.brand.name })
-      .from(schema.brand)
-      .where(eq(schema.brand.id, w.brandId));
-    const info = WALLET_INFO[w.provider];
-    if (brand) await notifyLowBalance(brand, row, info.name, info.site).catch((err) => console.error("[portal] low balance:", err));
+  if (low && row) {
+    // Claimed in one statement, so checks running at once (the schedule, "check now",
+    // saving the form) send one warning between them.
+    const [claimed] = await db
+      .update(schema.brandWallet)
+      .set({ alertedAt: new Date() })
+      .where(
+        and(
+          eq(schema.brandWallet.id, w.id),
+          or(isNull(schema.brandWallet.alertedAt), lt(schema.brandWallet.alertedAt, new Date(Date.now() - REALERT_MS))),
+        ),
+      )
+      .returning();
+    if (claimed) {
+      row = claimed;
+      const [brand] = await db
+        .select({ id: schema.brand.id, name: schema.brand.name })
+        .from(schema.brand)
+        .where(eq(schema.brand.id, w.brandId));
+      const info = WALLET_INFO[w.provider];
+      if (brand) await notifyLowBalance(brand, row, info.name, info.site).catch((err) => console.error("[portal] low balance:", err));
+    }
   }
   return row ?? w;
 }
