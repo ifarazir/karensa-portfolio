@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { FolderGit2, FolderOpen, Globe, Lock, Mail, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import BrandFields from "@/components/portal/BrandFields";
+import { ServicesCard, WalletsCard } from "@/components/portal/BrandServices";
 import ProjectFields from "@/components/portal/ProjectFields";
 import { AddResource, ResourceList } from "@/components/portal/Resources";
 import { ActionButton, FormDialog } from "@/components/portal/dialogs";
@@ -175,6 +176,9 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
               </Table>
             )}
           </Card>
+
+          <ServicesCard brandId={brand.id} locale={locale} />
+          <WalletsCard brandId={brand.id} locale={locale} />
 
           <Card>
             <CardHeader className="flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b">

@@ -500,7 +500,12 @@
     "editedSubject": "Request “{title}” was edited",
     "editedBody": "{name} edited the request “{title}” in “{project}”:",
     "mergedSubject": "Request “{title}” was merged into another",
-    "mergedBody": "The request “{title}” in “{project}” was merged into {ref} “{target}”. It continues there from now on."
+    "mergedBody": "The request “{title}” in “{project}” was merged into {ref} “{target}”. It continues there from now on.",
+    "serviceSubject": "Renew {title} ({brand})",
+    "serviceBody": "{brand}’s {title} from {provider} runs until {date}: {when}. Renew it before it’s cut off.",
+    "walletSubject": "{service} wallet for {brand} needs a top-up",
+    "walletBody": "The {service} balance for {brand} is down to {balance}, below the minimum you set ({min}).",
+    "viewBrand": "View brand"
   },
   "board": {
     "empty": "No tasks",
@@ -672,7 +677,10 @@
     "changes": "Changes",
     "edited": "Request edited",
     "editChanges": "Changes",
-    "merged": "Two requests merged"
+    "merged": "Two requests merged",
+    "openBrand": "Brand page",
+    "serviceExpiry": "Renewal reminder",
+    "lowBalance": "Wallet needs a top-up"
   },
   "telegramBot": {
     "cmdStart": "Link your portal account",
@@ -809,6 +817,11 @@
         "title": "Messages",
         "client": "When the team posts a message on a request or task.",
         "team": "When a client posts a message or a colleague writes an internal note."
+      },
+      "billing": {
+        "title": "Service renewals and wallets",
+        "client": "",
+        "team": "Reminders when a brand’s service is about to expire, and warnings when a wallet runs low."
       }
     },
     "errors": {
@@ -994,5 +1007,115 @@
     "reload": "Reload page",
     "home": "Dashboard",
     "code": "Error code"
+  },
+  "service": {
+    "title": "Services and renewals",
+    "lead": "Hosting, domains and anything else that expires. Admins are reminded 30, 7 and 1 day before, and on the day.",
+    "add": "New service",
+    "addTitle": "Add service",
+    "addLead": "What it is, who it’s from and when it runs out.",
+    "editTitle": "Edit service",
+    "edit": "Edit {title}",
+    "delete": "Delete {title}",
+    "deleteConfirm": "Delete the service “{title}”?",
+    "added": "Service added.",
+    "saved": "Service saved.",
+    "deleted": "Service deleted.",
+    "empty": "No services yet.",
+    "kindField": "Kind",
+    "kind": {
+      "host": "Hosting",
+      "domain": "Domain",
+      "ssl": "SSL certificate",
+      "server": "Server",
+      "email": "Email",
+      "license": "License",
+      "other": "Other"
+    },
+    "titleField": "Title",
+    "titleHint": "E.g. “Main site hosting” or “karensa.ir”",
+    "provider": "Provider",
+    "providerHint": "The company it’s bought from",
+    "url": "Link",
+    "urlHint": "Its panel or renewal page",
+    "startsAt": "Start date",
+    "expiresAt": "Expiry date",
+    "note": "Note",
+    "remindHint": "Changing the expiry date (after a renewal, say) starts the reminders over.",
+    "from": "From {date}",
+    "until": "Until {date}",
+    "daysLeft": "{n} days left",
+    "expiresToday": "Expires today",
+    "expiredAgo": "Expired {n} days ago",
+    "expired": "Expired",
+    "openProvider": "Provider’s site",
+    "errors": {
+      "title_required": "Enter a title.",
+      "expiry_required": "Pick the expiry date.",
+      "bad_url": "That link doesn’t look right.",
+      "not_found": "This service wasn’t found.",
+      "generic": "Couldn’t save. Please try again."
+    }
+  },
+  "wallet": {
+    "title": "Service wallets",
+    "lead": "Each account’s balance is read a few times a day; admins are warned when it drops below the minimum.",
+    "add": "Connect account",
+    "addTitle": "Connect a service account",
+    "addLead": "Enter the brand account’s API key. It is stored encrypted and never shown again.",
+    "edit": "Edit {name}",
+    "editTitle": "Edit {name}",
+    "delete": "Delete {name}",
+    "deleteConfirm": "Disconnect {name}?",
+    "deleteLead": "The API key is removed from the portal. The account itself isn’t touched.",
+    "added": "Account connected and balance read.",
+    "saved": "Saved and balance read again.",
+    "savedUnread": "Saved, but the balance couldn’t be read. See the message under the account.",
+    "deleted": "Disconnected.",
+    "refresh": "Check balances",
+    "refreshed": "Balances updated.",
+    "empty": "No accounts connected yet.",
+    "noSecretsKey": "To store API keys, set SECRETS_KEY on the server first.",
+    "provider": "Service",
+    "providers": {
+      "kavenegar": "Kavenegar",
+      "arvan": "ArvanCloud",
+      "ehrazino": "Ehrazino",
+      "liara": "Liara"
+    },
+    "apiKey": "API key",
+    "keyHint": {
+      "kavenegar": "Copy the API key from your account settings in the Kavenegar panel.",
+      "arvan": "Create an API key with read access to billing in the Arvan panel. Arvan has no official balance API, so this reading is experimental.",
+      "ehrazino": "In the Ehrazino dashboard, API page, create a live key under “Keys” (it starts with ehr_live_).",
+      "liara": "Copy the account’s token from the API section of the Liara console."
+    },
+    "keepKey": "Leave empty to keep the current key ({hint}).",
+    "teamId": "Team ID",
+    "teamIdHint": "Only for a Liara team account: the team’s 24-character ID.",
+    "min": "Minimum balance (Toman)",
+    "minHint": "Below this, admins are warned.",
+    "label": "Label",
+    "labelHint": "If the brand has several accounts, e.g. “Site” or “App”",
+    "experimental": "Experimental",
+    "minIs": "Minimum: {amount}",
+    "noMin": "No minimum set",
+    "checkedAt": "Checked {date}",
+    "unread": "Not read",
+    "low": "Needs top-up",
+    "ok": "Enough",
+    "balance": "Balance",
+    "topUp": "Top up",
+    "errors": {
+      "read_auth": "The service refused the API key. Check the key and its permissions.",
+      "read_network": "The server couldn’t reach the service. It will try again later.",
+      "read_format": "The service answered in an unexpected shape. Its API may have changed.",
+      "read_http": "The service returned an error. It will try again later.",
+      "key_required": "Enter the API key.",
+      "bad_team_id": "A Liara team ID is 24 hex characters.",
+      "no_secrets_key": "SECRETS_KEY isn’t set on the server.",
+      "not_found": "This account wasn’t found.",
+      "generic": "Couldn’t save. Please try again."
+    }
   }
 }

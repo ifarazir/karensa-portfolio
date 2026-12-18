@@ -5,6 +5,7 @@ import {
   timestamp,
   boolean,
   integer,
+  bigint,
   jsonb,
   uuid,
   serial,
@@ -111,7 +112,9 @@ export type UserRole = (typeof USER_ROLES)[number];
  * Kinds of notification email a user can turn off. Invitations and password
  * resets are not among them: those always go out.
  */
-export const EMAIL_TOPICS = ["project", "request", "questions", "task", "assigned", "comment"] as const;
+export const EMAIL_TOPICS = ["project", "request", "questions", "task", "assigned", "comment", "billing"] as const;
+/** Topics only admins get (service renewals, low wallet balances). */
+export const ADMIN_EMAIL_TOPICS: readonly EmailTopic[] = ["billing"];
 export type EmailTopic = (typeof EMAIL_TOPICS)[number];
 
 export const PROJECT_STATUSES = ["active", "paused", "archived"] as const;
@@ -549,6 +552,73 @@ export const resource = pgTable(
   ],
 );
 
+export const SERVICE_KINDS = ["host", "domain", "ssl", "server", "email", "license", "other"] as const;
+export type ServiceKind = (typeof SERVICE_KINDS)[number];
+
+/**
+ * Something a brand pays for that runs out on a date: hosting, a domain, an
+ * SSL certificate. Admins get a reminder 30, 7 and 1 day before it expires
+ * and on the day; `remindedAt` is the lead (in days) of the last reminder
+ * sent, so each one goes out once. Changing the date starts over.
+ */
+export const brandService = pgTable(
+  "brand_service",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: uuid("brand_id")
+      .notNull()
+      .references(() => brand.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<ServiceKind>().notNull(),
+    title: text("title").notNull(),
+    /** The company it's bought from, and a link to it (its panel or the plan's page). */
+    provider: text("provider"),
+    url: text("url"),
+    startsAt: timestamp("starts_at"),
+    expiresAt: timestamp("expires_at").notNull(),
+    note: text("note"),
+    remindedAt: integer("reminded_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("brand_service_brand_idx").on(t.brandId), index("brand_service_expires_idx").on(t.expiresAt)],
+);
+
+export const WALLET_PROVIDERS = ["kavenegar", "arvan", "ehrazino", "liara"] as const;
+export type WalletProvider = (typeof WALLET_PROVIDERS)[number];
+
+/**
+ * A brand's account on a service with a prepaid wallet. The portal reads its
+ * balance with the account's API key (kept encrypted, see secrets.ts) and
+ * warns admins when it drops below `minBalance`. Amounts are in Toman.
+ */
+export const brandWallet = pgTable(
+  "brand_wallet",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: uuid("brand_id")
+      .notNull()
+      .references(() => brand.id, { onDelete: "cascade" }),
+    provider: text("provider").$type<WalletProvider>().notNull(),
+    label: text("label"),
+    /** The API key, AES-GCM encrypted with SECRETS_KEY. Never sent to the browser. */
+    secret: text("secret").notNull(),
+    /** Last four characters of the key, to tell keys apart in the panel. */
+    secretHint: text("secret_hint"),
+    /** Liara team id, for a team account. */
+    accountId: text("account_id"),
+    minBalance: bigint("min_balance", { mode: "number" }),
+    balance: bigint("balance", { mode: "number" }),
+    checkedAt: timestamp("checked_at"),
+    /** Why the last read failed (an error code), or null. */
+    error: text("error"),
+    /** When admins were last warned that it is low; cleared once it is topped up. */
+    alertedAt: timestamp("alerted_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("brand_wallet_brand_idx").on(t.brandId)],
+);
+
 export type User = typeof user.$inferSelect;
 export type Project = typeof project.$inferSelect;
 export type Request = typeof request.$inferSelect;
@@ -561,3 +631,5 @@ export type Brand = typeof brand.$inferSelect;
 export type PushSubscription = typeof pushSubscription.$inferSelect;
 export type TelegramLogin = typeof telegramLogin.$inferSelect;
 export type Resource = typeof resource.$inferSelect;
+export type BrandService = typeof brandService.$inferSelect;
+export type BrandWallet = typeof brandWallet.$inferSelect;

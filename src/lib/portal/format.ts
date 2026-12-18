@@ -19,6 +19,21 @@ export function fmtNum(n: number, l: Locale) {
   return new Intl.NumberFormat(l === "fa" ? "fa-IR" : "en-US", { useGrouping: false }).format(n);
 }
 
+/** An amount in Toman, grouped: "۱٬۲۵۰٬۰۰۰ تومان" / "1,250,000 Toman". */
+export function fmtMoney(toman: number, l: Locale) {
+  const n = new Intl.NumberFormat(l === "fa" ? "fa-IR" : "en-US").format(toman);
+  return l === "fa" ? `${n} تومان` : `${n} Toman`;
+}
+
+/** Whole days from today to `d`, both counted in Tehran: 0 today, negative once past. */
+export function daysUntil(d: Date, from = new Date()) {
+  const day = (x: Date) => {
+    const [y, m, dd] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tehran" }).format(x).split("-").map(Number);
+    return Date.UTC(y, m - 1, dd) / 86_400_000;
+  };
+  return Math.round(day(d) - day(from));
+}
+
 export function fmtSize(bytes: number, l: Locale) {
   const nf = new Intl.NumberFormat(l === "fa" ? "fa-IR" : "en-US", { maximumFractionDigits: 1 });
   if (bytes < 1024 * 1024) return `${nf.format(Math.max(1, Math.round(bytes / 1024)))} KB`;

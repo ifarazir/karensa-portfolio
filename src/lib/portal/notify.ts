@@ -6,8 +6,8 @@ import { sendEmail, siteUrl } from "./email";
 import fa from "../../../messages/portal/fa.json";
 import en from "../../../messages/portal/en.json";
 import type { Locale } from "./access";
-import type { Answers, EmailTopic, FieldChange, Priority, Project, PushSubscription, Question, Request, RequestType, TaskStatus, User } from "./db/schema";
-import { fmtDate, fmtNum } from "./format";
+import type { Answers, Brand, BrandService, BrandWallet, EmailTopic, FieldChange, Priority, Project, PushSubscription, Question, Request, RequestType, TaskStatus, User } from "./db/schema";
+import { fmtDate, fmtMoney, fmtNum } from "./format";
 import { cardToPush, sendPush, subscriptionsOf } from "./push";
 import { richTextToPlain } from "./richtext";
 import { sendTelegramCard, teamChatId, type TelegramCard, type Tone } from "./telegram";
@@ -688,5 +688,111 @@ export async function notifyComment(
       }),
     // The team chat keeps its old feed: client messages only. Internal notes never reach the client's group.
     { team: !fromTeam && !internal, group: internal ? undefined : project },
+  );
+}
+
+/* ------------------------- brand services ------------------------- */
+
+async function adminRecipients(): Promise<Recipient[]> {
+  return db
+    .select(recipientCols)
+    .from(schema.user)
+    .where(and(eq(schema.user.role, "admin"), eq(schema.user.active, true)));
+}
+
+const brandUrl = (l: Locale, id: string) => siteUrl(`/${l}/portal/admin/brands/${id}`);
+
+function brandCard(
+  l: Locale,
+  t: T,
+  brand: Pick<Brand, "id" | "name">,
+  title: string,
+  rest: Pick<TelegramCard, "emoji" | "kicker" | "accent" | "chips" | "facts"> & { extra?: TelegramCard["buttons"] },
+): TelegramCard {
+  const url = brandUrl(l, brand.id);
+  const { extra, ...card } = rest;
+  return {
+    locale: l,
+    context: [brand.name],
+    title,
+    url,
+    buttons: [{ text: `🔗 ${t("telegram.openBrand")}`, url }, ...(extra ?? [])],
+    labels: { more: t("telegram.more"), less: t("telegram.less"), copy: t("telegram.copy"), copied: t("telegram.copied") },
+    ...card,
+  };
+}
+
+/** `daysLeft` is 30, 7, 1 or 0 (expires today); below 0 it has already expired. */
+export async function notifyServiceExpiry(brand: Pick<Brand, "id" | "name">, s: BrandService, daysLeft: number) {
+  const when = (l: Locale, t: T) =>
+    daysLeft < 0 ? t("service.expired") : daysLeft === 0 ? t("service.expiresToday") : t("service.daysLeft", { n: fmtNum(daysLeft, l) });
+  const subject = (t: T) => t("email.serviceSubject", { title: s.title, brand: brand.name });
+  await deliver(
+    await adminRecipients(),
+    "billing",
+    (r, l, t) =>
+      sendEmail(r.email, subject(t), {
+        locale: l,
+        heading: `${s.title} · ${brand.name}`,
+        paragraphs: [
+          t("email.serviceBody", {
+            title: s.title,
+            brand: brand.name,
+            date: fmtDate(s.expiresAt, l),
+            when: when(l, t),
+            provider: s.provider ?? "—",
+          }),
+        ],
+        cta: { label: t("email.viewBrand"), url: brandUrl(l, brand.id) },
+      }),
+    (l, t) =>
+      brandCard(l, t, brand, s.title, {
+        emoji: daysLeft <= 0 ? "⛔️" : "⏳",
+        kicker: t("telegram.serviceExpiry"),
+        accent: daysLeft <= 1 ? "#dc2626" : "#d97706",
+        chips: [{ text: when(l, t), tone: daysLeft <= 1 ? "danger" : "warn" }, { text: t(`service.kind.${s.kind}`) }],
+        facts: [
+          { icon: "📅", label: t("service.expiresAt"), value: fmtDate(s.expiresAt, l) },
+          ...(s.provider ? [{ icon: "🏢", label: t("service.provider"), value: s.provider }] : []),
+        ],
+        extra: s.url ? [{ text: `🌐 ${s.provider ?? t("service.openProvider")}`, url: s.url }] : [],
+      }),
+    { team: true },
+  );
+}
+
+export async function notifyLowBalance(brand: Pick<Brand, "id" | "name">, w: BrandWallet, name: string, site: string) {
+  const amount = (l: Locale, n: number | null) => fmtMoney(n ?? 0, l);
+  const title = w.label ? `${name} · ${w.label}` : name;
+  await deliver(
+    await adminRecipients(),
+    "billing",
+    (r, l, t) =>
+      sendEmail(r.email, t("email.walletSubject", { service: title, brand: brand.name }), {
+        locale: l,
+        heading: `${title} · ${brand.name}`,
+        paragraphs: [
+          t("email.walletBody", {
+            service: title,
+            brand: brand.name,
+            balance: amount(l, w.balance),
+            min: amount(l, w.minBalance),
+          }),
+        ],
+        cta: { label: t("email.viewBrand"), url: brandUrl(l, brand.id) },
+      }),
+    (l, t) =>
+      brandCard(l, t, brand, title, {
+        emoji: "🪫",
+        kicker: t("telegram.lowBalance"),
+        accent: "#dc2626",
+        chips: [{ text: t("wallet.low"), tone: "danger" }],
+        facts: [
+          { icon: "💰", label: t("wallet.balance"), value: amount(l, w.balance) },
+          { icon: "📉", label: t("wallet.min"), value: amount(l, w.minBalance) },
+        ],
+        extra: [{ text: `💳 ${t("wallet.topUp")}`, url: site }],
+      }),
+    { team: true },
   );
 }

@@ -22,7 +22,7 @@ import {
 } from "@/lib/portal/actions/account";
 import { baleConfigured } from "@/lib/portal/bale";
 import { db, schema } from "@/lib/portal/db";
-import { EMAIL_TOPICS } from "@/lib/portal/db/schema";
+import { ADMIN_EMAIL_TOPICS, EMAIL_TOPICS } from "@/lib/portal/db/schema";
 import { fmtDate } from "@/lib/portal/format";
 import { vapidKeys } from "@/lib/portal/push";
 import { telegramConfigured } from "@/lib/portal/telegram-link";
@@ -83,7 +83,9 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
           <CardContent>
             <EmailPrefs
               // Assignments only ever go to the team.
-              topics={user.role === "client" ? EMAIL_TOPICS.filter((x) => x !== "assigned") : EMAIL_TOPICS}
+              topics={EMAIL_TOPICS.filter(
+                (x) => (user.role !== "client" || x !== "assigned") && (user.role === "admin" || !ADMIN_EMAIL_TOPICS.includes(x)),
+              )}
               off={user.emailOff}
               audience={user.role === "client" ? "client" : "team"}
             />
