@@ -1119,7 +1119,7 @@
       "no_secrets_key": "SECRETS_KEY isn’t set on the server.",
       "not_found": "This account wasn’t found.",
       "generic": "Couldn’t save. Please try again.",
-      "read_ip": "The service refused the request because of its IP. The account only allows API access from set IPs: allow the portal server’s IP in the service’s panel (in Kavenegar: security settings).",
+      "read_ip": "The service refused the request because of its IP. This key or account only works from set IPs: allow the portal server’s IP. In Kavenegar each key has its own list, in the API Key tab.",
       "read_disabled": "The service says this account is disabled."
     }
   }
