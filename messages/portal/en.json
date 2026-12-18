@@ -1055,7 +1055,9 @@
       "bad_url": "That link doesn’t look right.",
       "not_found": "This service wasn’t found.",
       "generic": "Couldn’t save. Please try again."
-    }
+    },
+    "unpaid": "Unpaid",
+    "synced": "Synced"
   },
   "wallet": {
     "title": "Service wallets",
@@ -1081,14 +1083,16 @@
       "kavenegar": "Kavenegar",
       "arvan": "ArvanCloud",
       "ehrazino": "Ehrazino",
-      "liara": "Liara"
+      "liara": "Liara",
+      "parspack": "ParsPack"
     },
     "apiKey": "API key",
     "keyHint": {
       "kavenegar": "Copy the API key from your account settings in the Kavenegar panel.",
-      "arvan": "Create an API key with read access to billing in the Arvan panel. Arvan has no official balance API, so this reading is experimental.",
+      "arvan": "In the Arvan panel, under IAM → Machine Users, create a machine user, give it only the Billing reporter role, and paste its key here.",
       "ehrazino": "In the Ehrazino dashboard, API page, create a live key under “Keys” (it starts with ehr_live_).",
-      "liara": "Copy the account’s token from the API section of the Liara console."
+      "liara": "Copy the account’s token from the API section of the Liara console.",
+      "parspack": "In the ParsPack panel (my.parspack.com), create an API token with read-only access to the domain and hosting lists. Domains and hosts come into the services section with their renewal dates, and unpaid renewals are marked. ParsPack has no API for the main wallet, so the balance here is PaaS credit."
     },
     "keepKey": "Leave empty to keep the current key ({hint}).",
     "teamId": "Team ID",
@@ -1097,7 +1101,6 @@
     "minHint": "Below this, admins are warned.",
     "label": "Label",
     "labelHint": "If the brand has several accounts, e.g. “Site” or “App”",
-    "experimental": "Experimental",
     "minIs": "Minimum: {amount}",
     "noMin": "No minimum set",
     "checkedAt": "Checked {date}",
@@ -1115,7 +1118,9 @@
       "bad_team_id": "A Liara team ID is 24 hex characters.",
       "no_secrets_key": "SECRETS_KEY isn’t set on the server.",
       "not_found": "This account wasn’t found.",
-      "generic": "Couldn’t save. Please try again."
+      "generic": "Couldn’t save. Please try again.",
+      "read_ip": "The service refused the request because of its IP. The account only allows API access from set IPs: allow the portal server’s IP in the service’s panel (in Kavenegar: security settings).",
+      "read_disabled": "The service says this account is disabled."
     }
   }
 }

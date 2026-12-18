@@ -1,11 +1,11 @@
 import "server-only";
-import { and, eq, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { BrandWallet } from "./db/schema";
 import { daysUntil } from "./format";
 import { notifyLowBalance, notifyServiceExpiry } from "./notify";
 import { decryptSecret } from "./secrets";
-import { readBalance, WALLET_INFO, WalletReadError } from "./wallets";
+import { readWallet, WALLET_INFO, WalletReadError, type WalletReading } from "./wallets";
 
 /**
  * The daily look at brands' services and wallets (started from
@@ -42,12 +42,64 @@ export async function checkServices() {
   }
 }
 
+/**
+ * Keeps the brand's services in step with what the account lists (ParsPack's
+ * domains and hosts): adds new ones, follows renewals (a new expiry date starts
+ * the reminders over), and removes those it no longer lists, for each kind it read.
+ */
+async function syncServices(w: BrandWallet, reading: WalletReading) {
+  if (!reading.services || !reading.syncedKinds?.length) return;
+  const info = WALLET_INFO[w.provider];
+  const now = new Date();
+  for (const s of reading.services) {
+    const expiresAt = new Date(`${s.expiresAt}T00:00:00Z`);
+    await db
+      .insert(schema.brandService)
+      .values({
+        brandId: w.brandId,
+        walletId: w.id,
+        sourceId: s.sourceId,
+        kind: s.kind,
+        title: s.title,
+        provider: info.name,
+        url: info.site,
+        startsAt: s.startsAt ? new Date(`${s.startsAt}T00:00:00Z`) : null,
+        expiresAt,
+        unpaid: s.unpaid,
+      })
+      .onConflictDoUpdate({
+        target: [schema.brandService.walletId, schema.brandService.sourceId],
+        set: {
+          title: s.title,
+          startsAt: s.startsAt ? new Date(`${s.startsAt}T00:00:00Z`) : null,
+          expiresAt,
+          unpaid: s.unpaid,
+          // A new expiry date is a renewal: reminders start over.
+          remindedAt: sql`case when ${schema.brandService.expiresAt} = excluded.expires_at then ${schema.brandService.remindedAt} else null end`,
+          updatedAt: now,
+        },
+      });
+  }
+  const kept = reading.services.map((s) => s.sourceId);
+  await db
+    .delete(schema.brandService)
+    .where(
+      and(
+        eq(schema.brandService.walletId, w.id),
+        inArray(schema.brandService.kind, reading.syncedKinds),
+        kept.length ? notInArray(schema.brandService.sourceId, kept) : undefined,
+      ),
+    );
+}
+
 /** Reads one wallet's balance, saves it, and warns admins if it is low. Returns the updated row. */
 export async function checkWallet(w: BrandWallet): Promise<BrandWallet> {
   let balance: number | null = w.balance;
   let error: string | null = null;
   try {
-    balance = await readBalance(w.provider, decryptSecret(w.secret), w.accountId);
+    const reading = await readWallet(w.provider, decryptSecret(w.secret), w.accountId);
+    balance = reading.balance;
+    await syncServices(w, reading);
   } catch (err) {
     error = err instanceof WalletReadError ? err.code : "format";
     if (!(err instanceof WalletReadError)) console.error("[portal] wallet read:", err);
@@ -104,8 +156,9 @@ export async function runChecks() {
   if (state.portalMonitorRunning) return;
   state.portalMonitorRunning = true;
   try {
-    await checkServices();
+    // Wallets first: reading an account can renew or add the services checked next.
     await checkWallets();
+    await checkServices();
   } catch (err) {
     console.error("[portal] monitor:", err);
   } finally {

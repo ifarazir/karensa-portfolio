@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { requireAdmin } from "../access";
 import { db, schema } from "../db";
 import { SERVICE_KINDS, WALLET_PROVIDERS, type BrandService, type BrandWallet } from "../db/schema";
@@ -35,7 +35,8 @@ export async function saveService(_prev: FormState, form: FormData): Promise<For
   if (serviceId) {
     if (!UUID_RE.test(serviceId)) return { error: "not_found" };
     [current] = await db.select().from(schema.brandService).where(eq(schema.brandService.id, serviceId));
-    if (!current) return { error: "not_found" };
+    // One read from a connected account follows that account; it can't be edited here.
+    if (!current || current.walletId) return { error: "not_found" };
   }
   const brandId = current?.brandId ?? str(form, "brandId", 64);
   if (!UUID_RE.test(brandId)) return { error: "not_found" };
@@ -76,7 +77,7 @@ export async function deleteService(form: FormData) {
   await requireAdmin(localeOf(form));
   const id = str(form, "serviceId", 64);
   if (!UUID_RE.test(id)) return;
-  await db.delete(schema.brandService).where(eq(schema.brandService.id, id));
+  await db.delete(schema.brandService).where(and(eq(schema.brandService.id, id), isNull(schema.brandService.walletId)));
   refresh();
 }
 

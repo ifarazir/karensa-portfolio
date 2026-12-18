@@ -560,6 +560,11 @@ export type ServiceKind = (typeof SERVICE_KINDS)[number];
  * SSL certificate. Admins get a reminder 30, 7 and 1 day before it expires
  * and on the day; `remindedAt` is the lead (in days) of the last reminder
  * sent, so each one goes out once. Changing the date starts over.
+ *
+ * A service read from a connected account (`walletId`, e.g. ParsPack's domains
+ * and hosts) is kept in step with it on every read: its dates follow renewals,
+ * `unpaid` says the renewal invoice is open, and it goes when the account
+ * stops listing it. `sourceId` is its id on that account.
  */
 export const brandService = pgTable(
   "brand_service",
@@ -577,13 +582,20 @@ export const brandService = pgTable(
     expiresAt: timestamp("expires_at").notNull(),
     note: text("note"),
     remindedAt: integer("reminded_at"),
+    walletId: uuid("wallet_id").references((): AnyPgColumn => brandWallet.id, { onDelete: "cascade" }),
+    sourceId: text("source_id"),
+    unpaid: boolean("unpaid").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("brand_service_brand_idx").on(t.brandId), index("brand_service_expires_idx").on(t.expiresAt)],
+  (t) => [
+    index("brand_service_brand_idx").on(t.brandId),
+    index("brand_service_expires_idx").on(t.expiresAt),
+    uniqueIndex("brand_service_source_idx").on(t.walletId, t.sourceId),
+  ],
 );
 
-export const WALLET_PROVIDERS = ["kavenegar", "arvan", "ehrazino", "liara"] as const;
+export const WALLET_PROVIDERS = ["kavenegar", "arvan", "ehrazino", "liara", "parspack"] as const;
 export type WalletProvider = (typeof WALLET_PROVIDERS)[number];
 
 /**

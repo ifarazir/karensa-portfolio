@@ -153,6 +153,8 @@ export async function ServicesCard({ brandId, locale }: { brandId: string; local
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="text-sm font-medium" dir="auto">{s.title}</span>
                       <Badge tone="muted">{t(`service.kind.${s.kind}`)}</Badge>
+                      {s.unpaid && <Badge tone="red">{t("service.unpaid")}</Badge>}
+                      {s.walletId && <Badge tone="blue">{t("service.synced")}</Badge>}
                     </div>
                     <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                       {s.provider && <span dir="auto">{s.provider}</span>}
@@ -178,21 +180,24 @@ export async function ServicesCard({ brandId, locale }: { brandId: string; local
                           ? t("service.expiresToday")
                           : t("service.daysLeft", { n: fmtNum(days, locale) })}
                     </Badge>
-                    <div className="-me-1 flex items-center">
-                      {dialog(s)}
-                      <ActionButton
-                        action={deleteService}
-                        fields={{ locale, serviceId: s.id }}
-                        successText={t("service.deleted")}
-                        trigger={{ label: <span className="sr-only">{t("service.delete", { title: s.title })}</span>, icon: <Trash2 aria-hidden />, variant: "ghost", size: "icon", className: deleteButton }}
-                        confirm={{
-                          title: t("service.deleteConfirm", { title: s.title }),
-                          confirmLabel: t("common.remove"),
-                          cancelLabel: t("common.cancel"),
-                          destructive: true,
-                        }}
-                      />
-                    </div>
+                    {/* Read from a connected account: it follows the account, so no edit or delete here. */}
+                    {!s.walletId && (
+                      <div className="-me-1 flex items-center">
+                        {dialog(s)}
+                        <ActionButton
+                          action={deleteService}
+                          fields={{ locale, serviceId: s.id }}
+                          successText={t("service.deleted")}
+                          trigger={{ label: <span className="sr-only">{t("service.delete", { title: s.title })}</span>, icon: <Trash2 aria-hidden />, variant: "ghost", size: "icon", className: deleteButton }}
+                          confirm={{
+                            title: t("service.deleteConfirm", { title: s.title }),
+                            confirmLabel: t("common.remove"),
+                            cancelLabel: t("common.cancel"),
+                            destructive: true,
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 </li>
               );
@@ -287,7 +292,6 @@ export async function WalletsCard({ brandId, locale }: { brandId: string; locale
                         {name}
                       </a>
                       {w.label && <Badge tone="blue">{w.label}</Badge>}
-                      {info.experimental && <Badge tone="muted">{t("wallet.experimental")}</Badge>}
                     </div>
                     <p className="mt-1 text-lg font-semibold tabular-nums">
                       {w.balance === null ? <span className="text-sm font-normal text-muted-foreground">—</span> : fmtMoney(w.balance, locale)}
