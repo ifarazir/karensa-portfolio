@@ -1092,7 +1092,7 @@
       "arvan": "In the Arvan panel, under IAM → Machine Users, create a machine user, give it only the Billing reporter role, and paste its key here.",
       "ehrazino": "In the Ehrazino dashboard, API page, create a live key under “Keys” (it starts with ehr_live_).",
       "liara": "Copy the account’s token from the API section of the Liara console.",
-      "parspack": "In the ParsPack panel (my.parspack.com), create an API token with read-only access to the domain and hosting lists. Domains and hosts come into the services section with their renewal dates, and unpaid renewals are marked. ParsPack has no API for the main wallet, so enter the balance yourself."
+      "parspack": "In the ParsPack panel (my.parspack.com), create an API token with read-only access to the domain and hosting lists. Domains and hosts come into the services section with their renewal dates, and unpaid renewals are marked. ParsPack has no official API for the main wallet; the portal tries the way ParsPack's own panel reads it, and if that fails, enter the balance yourself."
     },
     "keepKey": "Leave empty to keep the current key ({hint}).",
     "teamId": "Team ID",
@@ -1109,7 +1109,7 @@
     "dailyCostHint": "The minimum is at least {days} days of this.",
     "estimated": "estimate",
     "runway": "About {days} days at {cost} a day",
-    "enterBalance": "ParsPack gives no wallet balance through its API. Enter the balance and daily cost in edit.",
+    "enterBalance": "ParsPack didn't give this token the wallet balance. Enter the balance and daily cost in edit.",
     "noMin": "No minimum set",
     "checkedAt": "Checked {date}",
     "unread": "Not read",

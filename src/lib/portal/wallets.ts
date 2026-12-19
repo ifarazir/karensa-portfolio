@@ -11,10 +11,12 @@ import type { WalletProvider } from "./db/schema";
  * - Ehrazino: documented, `/api/v1/balance/` → `availableRial`
  *   (balance plus credit limit, what can still be spent).
  * - Liara: documented, `/v1/billing` → `user.balance` (or `team.balance`) in Toman.
- * - ParsPack: no API for the account wallet or its invoices. PaaS credit
+ * - ParsPack: no public API for the account wallet or its invoices. PaaS credit
  *   (`my-credit`) is not the wallet: an account without PaaS apps reads 0 there
- *   whatever its wallet holds. So no balance is read; the admin enters it with a
- *   daily cost and the portal counts it down (wallet-runway.ts). The token reads
+ *   whatever its wallet holds. The wallet is tried at the undocumented endpoint
+ *   ParsPack's own panel calls (readParspackWallet); when that refuses the token,
+ *   the admin enters the balance with a daily cost and the portal counts it
+ *   down (wallet-runway.ts). The token reads
  *   the account's domains and hosts with their renewal dates and whether the
  *   renewal is paid, which become the brand's services. Each part the token has
  *   no permission for is skipped.
@@ -180,12 +182,36 @@ const date = (v: unknown) => {
 const DOMAIN_GONE = new Set(["cancelled", "expired", "transferred away", "fraud"]);
 const HOST_KEPT = new Set(["active", "suspended"]);
 
+/**
+ * The account wallet in Toman, from `bridge/v8/customer/finance/wallets`: not in
+ * the public API, it is what ParsPack's panel calls, with an X-Client-Host header.
+ * It may take only a panel login and not an API token, and may change without
+ * notice, so any failure means no balance, never a failed read.
+ */
+async function readParspackWallet(headers: Record<string, string>): Promise<number | null> {
+  try {
+    const body = (await getJson(`${PARSPACK}/api/bridge/v8/customer/finance/wallets`, {
+      ...headers,
+      "x-client-host": "my.parspack.com",
+    })) as { data?: unknown };
+    const list = rows(body?.data);
+    // Type 1 is the main wallet, the one the panel shows as "your credit".
+    const main = list.find((w) => Number(w.type) === 1) ?? list[0];
+    const n = main ? Number(main.balance) : NaN;
+    return Number.isFinite(n) ? Math.round(n) : null;
+  } catch (err) {
+    console.info(`[portal] parspack wallet: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}
+
 async function readParspack(token: string): Promise<WalletReading> {
   const headers = { authorization: `Bearer ${token.replace(/^bearer\s*/i, "")}` };
   const today = new Date().toISOString().slice(0, 10);
   const denied: string[] = [];
 
-  const [credit, domains, hosts] = await Promise.all([
+  const [wallet, credit, domains, hosts] = await Promise.all([
+    readParspackWallet(headers),
     // Read only to tell an accepted token from a refused one: PaaS credit is not
     // the account wallet (see the top of this file), so it is never the balance.
     optional("credit", denied, async () => {
@@ -227,9 +253,9 @@ async function readParspack(token: string): Promise<WalletReading> {
     }),
   ]);
 
-  if (credit === null && domains === null && hosts === null) throw new WalletReadError("auth", "no part readable");
+  if (wallet === null && credit === null && domains === null && hosts === null) throw new WalletReadError("auth", "no part readable");
   return {
-    balance: null,
+    balance: wallet,
     services: [...(domains ?? []), ...(hosts ?? [])],
     syncedKinds: [...(domains ? (["domain"] as const) : []), ...(hosts ? (["host"] as const) : [])],
     // Read, but the domain or host list was refused: the services would quietly never come.
