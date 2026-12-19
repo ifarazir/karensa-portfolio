@@ -178,8 +178,12 @@ const date = (v: unknown) => {
   return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !d.startsWith("0000") ? d : null;
 };
 
-/** Domain states that are still the brand's; cancelled, expired or moved-away ones are left out. */
-const DOMAIN_GONE = new Set(["cancelled", "expired", "transferred away", "fraud"]);
+/**
+ * Domain states that are not the brand's: cancelled, expired or moved away, and
+ * "pending", an order never paid (it has no expiry date, so its due date, the
+ * order day, would show as an expiry long past).
+ */
+const DOMAIN_GONE = new Set(["cancelled", "expired", "transferred away", "fraud", "pending"]);
 const HOST_KEPT = new Set(["active", "suspended"]);
 
 /**
@@ -231,11 +235,23 @@ async function readParspack(token: string): Promise<WalletReading> {
           const expiresAt = date(d.expirydate) ?? date(d.nextduedate);
           if (!id || !name || !expiresAt || DOMAIN_GONE.has(String(d.status).toLowerCase())) continue;
           const unpaid = String(d.payment_status).toLowerCase() === "unpaid";
+          if (unpaid) {
+            const { status, payment_status, regdate, expirydate, nextduedate } = d;
+            console.info(`[portal] parspack unpaid domain ${name}`, { id, status, payment_status, regdate, expirydate, nextduedate });
+          }
           out.push({ sourceId: `domain:${id}`, kind: "domain", title: name, startsAt: date(d.regdate), expiresAt, unpaid });
         }
         if (!(Number(body?.meta?.last_page) > page)) break;
       }
-      return out;
+      // A domain ordered again (a transfer, a new order) is listed once per order:
+      // keep the one that runs longest, the registration the brand holds now.
+      const byName = new Map<string, SyncedService>();
+      for (const s of out) {
+        const key = s.title.toLowerCase();
+        const seen = byName.get(key);
+        if (!seen || s.expiresAt > seen.expiresAt) byName.set(key, s);
+      }
+      return [...byName.values()];
     }),
     optional("hosts", denied, async () => {
       const body = (await getJson(`${PARSPACK}/api/chost/v1/hosting/hosts`, headers)) as { data?: unknown };
