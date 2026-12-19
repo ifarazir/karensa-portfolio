@@ -32,6 +32,7 @@ import { SERVICE_KINDS, type BrandService, type BrandWallet, type ServiceKind } 
 import { daysUntil, fmtDate, fmtMoney, fmtNum, toDateInput } from "@/lib/portal/format";
 import { displayUrl } from "@/lib/portal/resources";
 import { secretsConfigured } from "@/lib/portal/secrets";
+import { daysLeft, effectiveMin } from "@/lib/portal/wallet-runway";
 import { WALLET_INFO } from "@/lib/portal/wallets";
 
 const KIND_ICON: Record<ServiceKind, LucideIcon> = {
@@ -243,7 +244,18 @@ export async function WalletsCard({ brandId, locale }: { brandId: string; locale
         <WalletFields
           idPrefix={w ? `we-${w.id.slice(0, 8)}` : "wn"}
           optional={t("common.optional")}
-          wallet={w && { provider: w.provider, label: w.label, accountId: w.accountId, minBalance: w.minBalance, secretHint: w.secretHint }}
+          wallet={
+            w && {
+              provider: w.provider,
+              label: w.label,
+              accountId: w.accountId,
+              minBalance: w.minBalance,
+              dailyCost: w.dailyCost,
+              manualBalance: w.manualBalance,
+              manualAtText: w.manualAt ? fmtDate(w.manualAt, locale, true) : null,
+              secretHint: w.secretHint,
+            }
+          }
         />
       </FormDialog>
     );
@@ -280,7 +292,11 @@ export async function WalletsCard({ brandId, locale }: { brandId: string; locale
             {wallets.map((w) => {
               const info = WALLET_INFO[w.provider];
               const name = t(`wallet.providers.${w.provider}`);
-              const low = !w.error && w.balance !== null && w.minBalance !== null && w.balance < w.minBalance;
+              const min = effectiveMin(w);
+              // An estimate is counted from what the admin entered, so a failed read doesn't hide it.
+              const trusted = w.balanceEstimated || !w.error || w.error === "services";
+              const low = trusted && w.balance !== null && min !== null && w.balance < min;
+              const days = daysLeft(w.balance, w.dailyCost);
               return (
                 <li key={w.id} className="flex items-start gap-3 px-4 py-3">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted/50">
@@ -295,9 +311,20 @@ export async function WalletsCard({ brandId, locale }: { brandId: string; locale
                     </div>
                     <p className="mt-1 text-lg font-semibold tabular-nums">
                       {w.balance === null ? <span className="text-sm font-normal text-muted-foreground">—</span> : fmtMoney(w.balance, locale)}
+                      {w.balance !== null && w.balanceEstimated && (
+                        <span className="ms-2 align-middle text-xs font-normal text-muted-foreground">{t("wallet.estimated")}</span>
+                      )}
                     </p>
+                    {days !== null && (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {t("wallet.runway", { days: fmtNum(days, locale), cost: fmtMoney(w.dailyCost!, locale) })}
+                      </p>
+                    )}
+                    {w.balance === null && !w.error && w.provider === "parspack" && (
+                      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{t("wallet.enterBalance")}</p>
+                    )}
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {w.minBalance !== null ? t("wallet.minIs", { amount: fmtMoney(w.minBalance, locale) }) : t("wallet.noMin")}
+                      {min !== null ? t("wallet.minIs", { amount: fmtMoney(min, locale) }) : t("wallet.noMin")}
                       {w.checkedAt && <> · {t("wallet.checkedAt", { date: fmtDate(w.checkedAt, locale, true) })}</>}
                     </p>
                     {w.error && (
@@ -308,10 +335,10 @@ export async function WalletsCard({ brandId, locale }: { brandId: string; locale
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    {w.error ? (
-                      <Badge tone="red">{t("wallet.unread")}</Badge>
-                    ) : low ? (
+                    {low ? (
                       <Badge tone="red">{t("wallet.low")}</Badge>
+                    ) : w.error ? (
+                      <Badge tone="red">{t("wallet.unread")}</Badge>
                     ) : w.balance !== null ? (
                       <Badge tone="green">{t("wallet.ok")}</Badge>
                     ) : null}

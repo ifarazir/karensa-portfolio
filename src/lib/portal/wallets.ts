@@ -11,11 +11,13 @@ import type { WalletProvider } from "./db/schema";
  * - Ehrazino: documented, `/api/v1/balance/` → `availableRial`
  *   (balance plus credit limit, what can still be spent).
  * - Liara: documented, `/v1/billing` → `user.balance` (or `team.balance`) in Toman.
- * - ParsPack: no API for the account wallet or its invoices. With one account
- *   token it reads what the documented APIs give: PaaS credit (in Rial) as the
- *   balance, and the account's domains and hosts with their renewal dates and
- *   whether the renewal is paid, which become the brand's services. Each part
- *   the token has no permission for is skipped.
+ * - ParsPack: no API for the account wallet or its invoices. PaaS credit
+ *   (`my-credit`) is not the wallet: an account without PaaS apps reads 0 there
+ *   whatever its wallet holds. So no balance is read; the admin enters it with a
+ *   daily cost and the portal counts it down (wallet-runway.ts). The token reads
+ *   the account's domains and hosts with their renewal dates and whether the
+ *   renewal is paid, which become the brand's services. Each part the token has
+ *   no permission for is skipped.
  */
 
 export const WALLET_INFO: Record<WalletProvider, { name: string; site: string }> = {
@@ -184,14 +186,11 @@ async function readParspack(token: string): Promise<WalletReading> {
   const denied: string[] = [];
 
   const [credit, domains, hosts] = await Promise.all([
-    // An account without PaaS may answer without a credit figure: no balance, not a failure.
+    // Read only to tell an accepted token from a refused one: PaaS credit is not
+    // the account wallet (see the top of this file), so it is never the balance.
     optional("credit", denied, async () => {
-      const body = await getJson(`${PARSPACK}/api/paas/public/v1/my-credit`, headers);
-      try {
-        return { value: rialToToman(num(body, "data", "credit")) };
-      } catch {
-        return { value: null };
-      }
+      await getJson(`${PARSPACK}/api/paas/public/v1/my-credit`, headers);
+      return true;
     }),
     optional("domains", denied, async () => {
       const out: SyncedService[] = [];
@@ -230,7 +229,7 @@ async function readParspack(token: string): Promise<WalletReading> {
 
   if (credit === null && domains === null && hosts === null) throw new WalletReadError("auth", "no part readable");
   return {
-    balance: credit?.value ?? null,
+    balance: null,
     services: [...(domains ?? []), ...(hosts ?? [])],
     syncedKinds: [...(domains ? (["domain"] as const) : []), ...(hosts ? (["host"] as const) : [])],
     // Read, but the domain or host list was refused: the services would quietly never come.

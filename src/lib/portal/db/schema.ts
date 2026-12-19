@@ -619,7 +619,17 @@ export const brandWallet = pgTable(
     /** Liara team id, for a team account. */
     accountId: text("account_id"),
     minBalance: bigint("min_balance", { mode: "number" }),
+    /** What the account spends a day, as the admin put it. Keeps the balance above MIN_DAYS of it. */
+    dailyCost: bigint("daily_cost", { mode: "number" }),
+    /**
+     * A balance the admin read off the service's panel, and when, for a service
+     * whose API gives none (ParsPack). Counted down by `dailyCost` from `manualAt`.
+     */
+    manualBalance: bigint("manual_balance", { mode: "number" }),
+    manualAt: timestamp("manual_at"),
     balance: bigint("balance", { mode: "number" }),
+    /** `balance` is worked out from `manualBalance`, not read from the service. */
+    balanceEstimated: boolean("balance_estimated").notNull().default(false),
     checkedAt: timestamp("checked_at"),
     /** Why the last read failed (an error code), or null. */
     error: text("error"),

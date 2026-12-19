@@ -5,6 +5,7 @@ import type { BrandWallet } from "./db/schema";
 import { daysUntil } from "./format";
 import { notifyLowBalance, notifyServiceExpiry } from "./notify";
 import { decryptSecret } from "./secrets";
+import { effectiveMin, estimateBalance } from "./wallet-runway";
 import { readWallet, WALLET_INFO, WalletReadError, type WalletReading } from "./wallets";
 
 /**
@@ -95,21 +96,32 @@ async function syncServices(w: BrandWallet, reading: WalletReading) {
 /** Reads one wallet's balance, saves it, and warns admins if it is low. Returns the updated row. */
 export async function checkWallet(w: BrandWallet): Promise<BrandWallet> {
   let balance: number | null = w.balance;
+  let estimated = w.balanceEstimated;
   let error: string | null = null;
   try {
     const reading = await readWallet(w.provider, decryptSecret(w.secret), w.accountId);
-    balance = reading.balance;
+    // A service that gives no balance (ParsPack) is counted down from the one the admin entered.
+    estimated = reading.balance === null && w.manualBalance !== null;
+    balance = reading.balance ?? estimateBalance(w);
     await syncServices(w, reading);
     error = reading.warning ?? null;
   } catch (err) {
     error = err instanceof WalletReadError ? err.code : "format";
     if (!(err instanceof WalletReadError)) console.error("[portal] wallet read:", err);
+    // An estimate doesn't need the service: keep counting it down while the read fails.
+    if (w.manualBalance !== null && (w.balanceEstimated || w.balance === null)) {
+      balance = estimateBalance(w);
+      estimated = true;
+    }
   }
-  const low = (error === null || error === "services") && balance !== null && w.minBalance !== null && balance < w.minBalance;
+  const min = effectiveMin(w);
+  const trusted = estimated || error === null || error === "services";
+  const low = trusted && balance !== null && min !== null && balance < min;
   let [row] = await db
     .update(schema.brandWallet)
     .set({
       balance,
+      balanceEstimated: estimated,
       error,
       checkedAt: new Date(),
       // Topped up: the next drop warns at once. Low or a failed read: left as it is.

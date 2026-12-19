@@ -1092,7 +1092,7 @@
       "arvan": "In the Arvan panel, under IAM → Machine Users, create a machine user, give it only the Billing reporter role, and paste its key here.",
       "ehrazino": "In the Ehrazino dashboard, API page, create a live key under “Keys” (it starts with ehr_live_).",
       "liara": "Copy the account’s token from the API section of the Liara console.",
-      "parspack": "In the ParsPack panel (my.parspack.com), create an API token with read-only access to the domain and hosting lists. Domains and hosts come into the services section with their renewal dates, and unpaid renewals are marked. ParsPack has no API for the main wallet, so the balance here is PaaS credit."
+      "parspack": "In the ParsPack panel (my.parspack.com), create an API token with read-only access to the domain and hosting lists. Domains and hosts come into the services section with their renewal dates, and unpaid renewals are marked. ParsPack has no API for the main wallet, so enter the balance yourself."
     },
     "keepKey": "Leave empty to keep the current key ({hint}).",
     "teamId": "Team ID",
@@ -1102,6 +1102,14 @@
     "label": "Label",
     "labelHint": "If the brand has several accounts, e.g. “Site” or “App”",
     "minIs": "Minimum: {amount}",
+    "manualBalance": "Current balance (Toman)",
+    "manualBalanceHint": "The figure next to “Your credit” in the ParsPack panel. From then on a day's cost comes off it each day; enter the new figure after each top-up.",
+    "manualAt": "Last entered {date}.",
+    "dailyCost": "Daily cost (Toman)",
+    "dailyCostHint": "The minimum is at least {days} days of this.",
+    "estimated": "estimate",
+    "runway": "About {days} days at {cost} a day",
+    "enterBalance": "ParsPack gives no wallet balance through its API. Enter the balance and daily cost in edit.",
     "noMin": "No minimum set",
     "checkedAt": "Checked {date}",
     "unread": "Not read",

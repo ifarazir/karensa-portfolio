@@ -107,10 +107,16 @@ export async function saveWallet(_prev: FormState, form: FormData): Promise<Form
   const accountId = provider === "liara" ? optStr(form, "accountId", 64) : null;
   if (accountId && !/^[0-9a-f]{24}$/i.test(accountId)) return { error: "bad_team_id" };
 
+  // The entered balance is counted down from when it was entered: saving the form
+  // again with the same figure must not move that date and undo the countdown.
+  const manualBalance = amount(form, "manualBalance");
+  const manualChanged = manualBalance !== (current?.manualBalance ?? null);
   const fields = {
     label: optStr(form, "label", 80),
     accountId,
     minBalance: amount(form, "minBalance"),
+    dailyCost: amount(form, "dailyCost") || null,
+    ...(manualChanged ? { manualBalance, manualAt: manualBalance === null ? null : new Date() } : {}),
     ...(apiKey ? { secret: encryptSecret(apiKey), secretHint: secretHint(apiKey) } : {}),
   };
   const keyChanged = Boolean(apiKey) || (current ? current.accountId !== accountId : true);

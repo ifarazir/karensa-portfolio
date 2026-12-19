@@ -8,6 +8,7 @@ import en from "../../../messages/portal/en.json";
 import type { Locale } from "./access";
 import type { Answers, Brand, BrandService, BrandWallet, EmailTopic, FieldChange, Priority, Project, PushSubscription, Question, Request, RequestType, TaskStatus, User } from "./db/schema";
 import { fmtDate, fmtMoney, fmtNum } from "./format";
+import { effectiveMin } from "./wallet-runway";
 import { cardToPush, sendPush, subscriptionsOf } from "./push";
 import { richTextToPlain } from "./richtext";
 import { sendTelegramCard, teamChatId, type TelegramCard, type Tone } from "./telegram";
@@ -776,7 +777,7 @@ export async function notifyLowBalance(brand: Pick<Brand, "id" | "name">, w: Bra
             service: title,
             brand: brand.name,
             balance: amount(l, w.balance),
-            min: amount(l, w.minBalance),
+            min: amount(l, effectiveMin(w)),
           }),
         ],
         cta: { label: t("email.viewBrand"), url: brandUrl(l, brand.id) },
@@ -789,7 +790,7 @@ export async function notifyLowBalance(brand: Pick<Brand, "id" | "name">, w: Bra
         chips: [{ text: t("wallet.low"), tone: "danger" }],
         facts: [
           { icon: "💰", label: t("wallet.balance"), value: amount(l, w.balance) },
-          { icon: "📉", label: t("wallet.min"), value: amount(l, w.minBalance) },
+          { icon: "📉", label: t("wallet.min"), value: amount(l, effectiveMin(w)) },
         ],
         extra: [{ text: `💳 ${t("wallet.topUp")}`, url: site }],
       }),
