@@ -85,7 +85,13 @@ export type SyncedService = {
  * for an account that lists its services, those it could read and which kinds
  * that covers (a kind left out was not readable, so its services stay as they are).
  */
-export type WalletReading = { balance: number | null; services?: SyncedService[]; syncedKinds?: SyncedService["kind"][] };
+export type WalletReading = {
+  balance: number | null;
+  services?: SyncedService[];
+  syncedKinds?: SyncedService["kind"][];
+  /** Read, but only in part: shown on the card like an error, the balance still counts. */
+  warning?: "services";
+};
 
 export async function readWallet(provider: WalletProvider, apiKey: string, accountId?: string | null): Promise<WalletReading> {
   if (provider === "parspack") return readParspack(apiKey);
@@ -144,12 +150,19 @@ async function readBalance(provider: Exclude<WalletProvider, "parspack">, apiKey
 const PARSPACK = "https://my.parspack.com";
 const MAX_PAGES = 20;
 
-/** null when this token may not read that part (401/403/404), so the rest still counts. */
-async function optional<T>(read: () => Promise<T>): Promise<T | null> {
+/**
+ * null when this token may not read that part (401/403/404), so the rest still counts.
+ * A refusal (401/403) is noted in `denied`, so a token missing a permission is shown, not skipped.
+ */
+async function optional<T>(part: string, denied: string[], read: () => Promise<T>): Promise<T | null> {
   try {
     return await read();
   } catch (err) {
-    if (err instanceof WalletReadError && (err.code === "auth" || (err.code === "http" && err.message === "HTTP 404"))) return null;
+    if (err instanceof WalletReadError && (err.code === "auth" || (err.code === "http" && err.message === "HTTP 404"))) {
+      if (err.code === "auth") denied.push(part);
+      console.warn(`[portal] parspack ${part}: ${err.message}`);
+      return null;
+    }
     throw err;
   }
 }
@@ -168,10 +181,11 @@ const HOST_KEPT = new Set(["active", "suspended"]);
 async function readParspack(token: string): Promise<WalletReading> {
   const headers = { authorization: `Bearer ${token.replace(/^bearer\s*/i, "")}` };
   const today = new Date().toISOString().slice(0, 10);
+  const denied: string[] = [];
 
   const [credit, domains, hosts] = await Promise.all([
     // An account without PaaS may answer without a credit figure: no balance, not a failure.
-    optional(async () => {
+    optional("credit", denied, async () => {
       const body = await getJson(`${PARSPACK}/api/paas/public/v1/my-credit`, headers);
       try {
         return { value: rialToToman(num(body, "data", "credit")) };
@@ -179,7 +193,7 @@ async function readParspack(token: string): Promise<WalletReading> {
         return { value: null };
       }
     }),
-    optional(async () => {
+    optional("domains", denied, async () => {
       const out: SyncedService[] = [];
       for (let page = 1; page <= MAX_PAGES; page++) {
         const body = (await getJson(`${PARSPACK}/api/chost/v1/domains/domain/list?perpage=100&page=${page}`, headers)) as {
@@ -198,7 +212,7 @@ async function readParspack(token: string): Promise<WalletReading> {
       }
       return out;
     }),
-    optional(async () => {
+    optional("hosts", denied, async () => {
       const body = (await getJson(`${PARSPACK}/api/chost/v1/hosting/hosts`, headers)) as { data?: unknown };
       const out: SyncedService[] = [];
       for (const h of rows(body?.data)) {
@@ -219,5 +233,7 @@ async function readParspack(token: string): Promise<WalletReading> {
     balance: credit?.value ?? null,
     services: [...(domains ?? []), ...(hosts ?? [])],
     syncedKinds: [...(domains ? (["domain"] as const) : []), ...(hosts ? (["host"] as const) : [])],
+    // Read, but the domain or host list was refused: the services would quietly never come.
+    warning: denied.includes("domains") || denied.includes("hosts") ? "services" : undefined,
   };
 }

@@ -1120,7 +1120,8 @@
       "not_found": "This account wasn’t found.",
       "generic": "Couldn’t save. Please try again.",
       "read_ip": "The service refused the request because of its IP. This key or account only works from set IPs: allow the portal server’s IP. In Kavenegar each key has its own list, in the API Key tab.",
-      "read_disabled": "The service says this account is disabled."
+      "read_disabled": "The service says this account is disabled.",
+      "read_services": "The token works, but ParsPack refused it the domain or host list, so services can't sync. In the ParsPack panel, give this token the \"List Domains\" and \"List Hosts\" permissions, then check again."
     }
   }
 }

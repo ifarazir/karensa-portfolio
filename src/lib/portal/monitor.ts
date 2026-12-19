@@ -100,11 +100,12 @@ export async function checkWallet(w: BrandWallet): Promise<BrandWallet> {
     const reading = await readWallet(w.provider, decryptSecret(w.secret), w.accountId);
     balance = reading.balance;
     await syncServices(w, reading);
+    error = reading.warning ?? null;
   } catch (err) {
     error = err instanceof WalletReadError ? err.code : "format";
     if (!(err instanceof WalletReadError)) console.error("[portal] wallet read:", err);
   }
-  const low = error === null && balance !== null && w.minBalance !== null && balance < w.minBalance;
+  const low = (error === null || error === "services") && balance !== null && w.minBalance !== null && balance < w.minBalance;
   let [row] = await db
     .update(schema.brandWallet)
     .set({
