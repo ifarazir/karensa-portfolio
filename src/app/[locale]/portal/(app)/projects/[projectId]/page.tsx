@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, notInArray, type SQL } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
-import { BellRing, Columns3, FolderGit2, List, MailPlus, Plus, Unlink, UserMinus, UserPlus, Users } from "lucide-react";
+import { BellRing, Columns3, FolderGit2, List, MailPlus, Plus, Trash2, Unlink, UserMinus, UserPlus, Users } from "lucide-react";
 import ActionForm from "@/components/portal/ActionForm";
 import GroupConnect from "@/components/portal/GroupConnect";
 import LogoPicker from "@/components/portal/LogoPicker";
@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { asLocale, isTeam, requireProjectView, requireUser, type Locale } from "@/lib/portal/access";
-import { addProjectMember, inviteUser, removeProjectMember, updateProject } from "@/lib/portal/actions/admin";
+import { addProjectMember, deleteProject, inviteUser, removeProjectMember, updateProject } from "@/lib/portal/actions/admin";
 import { updateTaskStatus } from "@/lib/portal/actions/tasks";
 import { disconnectTelegramGroup, sendTelegramGroupTest } from "@/lib/portal/actions/telegram-group";
 import { db, schema } from "@/lib/portal/db";
@@ -194,58 +194,85 @@ export default async function ProjectPage({
         </Suspense>
       )}
       {tab === "settings" && admin && (
-        <Card className="max-w-2xl">
-          <CardHeader>
-            <CardTitle className="text-base">{t("project.settings")}</CardTitle>
-            <CardDescription>{t("project.settingsLead")}</CardDescription>
-          </CardHeader>
-          <ActionForm
-            action={updateProject}
-            errorNs="portal.project.errors"
-            successText={t("project.settingsSaved")}
-            errorClassName="mx-6 mb-6 w-auto"
-          >
-            {/* Keyed on updatedAt: React resets a form after its action, so remount the fields from the
-                saved values. Only the fields: remounting the form itself would drop its success toast. */}
-            <CardContent key={project.updatedAt.getTime()} className="grid gap-4">
-              <input type="hidden" name="locale" value={locale} />
-              <input type="hidden" name="projectId" value={projectId} />
-              <Field label={t("project.icon")} optional={t("common.optional")}>
-                <LogoPicker
-                  current={ownIcon}
-                  id="ps-icon"
-                  name="icon"
-                  removeName="removeIcon"
-                  labels={{ choose: t("project.chooseIcon"), hint: t("project.iconHint"), remove: t("project.removeIcon") }}
-                />
-              </Field>
-              <Field label={t("project.name")} htmlFor="ps-name">
-                <Input id="ps-name" name="name" required maxLength={120} defaultValue={project.name} />
-              </Field>
-              <Field label={t("project.description")} htmlFor="ps-description">
-                <Textarea id="ps-description" name="description" rows={3} maxLength={1000} defaultValue={project.description ?? ""} />
-              </Field>
-              <Field label={t("project.brand")} htmlFor="ps-brand" hint={t("project.brandHint")} className="sm:max-w-xs">
-                <NativeSelect id="ps-brand" name="brandId" defaultValue={project.brandId ?? ""}>
-                  <option value="">{t("brand.none")}</option>
-                  {brands.map((b) => (
-                    <option key={b.id} value={b.id}>{b.name}</option>
-                  ))}
-                </NativeSelect>
-              </Field>
-              <Field label={t("project.status")} htmlFor="ps-status" className="sm:max-w-xs">
-                <NativeSelect id="ps-status" name="status" defaultValue={project.status}>
-                  {PROJECT_STATUSES.map((s) => (
-                    <option key={s} value={s}>{t(`projectStatus.${s}`)}</option>
-                  ))}
-                </NativeSelect>
-              </Field>
-            </CardContent>
+        <>
+          <Card className="max-w-2xl">
+            <CardHeader>
+              <CardTitle className="text-base">{t("project.settings")}</CardTitle>
+              <CardDescription>{t("project.settingsLead")}</CardDescription>
+            </CardHeader>
+            <ActionForm
+              action={updateProject}
+              errorNs="portal.project.errors"
+              successText={t("project.settingsSaved")}
+              errorClassName="mx-6 mb-6 w-auto"
+            >
+              {/* Keyed on updatedAt: React resets a form after its action, so remount the fields from the
+                  saved values. Only the fields: remounting the form itself would drop its success toast. */}
+              <CardContent key={project.updatedAt.getTime()} className="grid gap-4">
+                <input type="hidden" name="locale" value={locale} />
+                <input type="hidden" name="projectId" value={projectId} />
+                <Field label={t("project.icon")} optional={t("common.optional")}>
+                  <LogoPicker
+                    current={ownIcon}
+                    id="ps-icon"
+                    name="icon"
+                    removeName="removeIcon"
+                    labels={{ choose: t("project.chooseIcon"), hint: t("project.iconHint"), remove: t("project.removeIcon") }}
+                  />
+                </Field>
+                <Field label={t("project.name")} htmlFor="ps-name">
+                  <Input id="ps-name" name="name" required maxLength={120} defaultValue={project.name} />
+                </Field>
+                <Field label={t("project.description")} htmlFor="ps-description">
+                  <Textarea id="ps-description" name="description" rows={3} maxLength={1000} defaultValue={project.description ?? ""} />
+                </Field>
+                <Field label={t("project.brand")} htmlFor="ps-brand" hint={t("project.brandHint")} className="sm:max-w-xs">
+                  <NativeSelect id="ps-brand" name="brandId" defaultValue={project.brandId ?? ""}>
+                    <option value="">{t("brand.none")}</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+                <Field label={t("project.status")} htmlFor="ps-status" className="sm:max-w-xs">
+                  <NativeSelect id="ps-status" name="status" defaultValue={project.status}>
+                    {PROJECT_STATUSES.map((s) => (
+                      <option key={s} value={s}>{t(`projectStatus.${s}`)}</option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              </CardContent>
+              <CardFooter className="justify-end border-t pt-6">
+                <SubmitButton>{t("common.save")}</SubmitButton>
+              </CardFooter>
+            </ActionForm>
+          </Card>
+
+          <Card className="max-w-2xl border-destructive/40">
+            <CardHeader>
+              <CardTitle className="text-base">{t("project.delete")}</CardTitle>
+              <CardDescription className="leading-6">{t("project.deleteLead")}</CardDescription>
+            </CardHeader>
             <CardFooter className="justify-end border-t pt-6">
-              <SubmitButton>{t("common.save")}</SubmitButton>
+              <FormDialog
+                trigger={{ label: t("project.delete"), icon: <Trash2 aria-hidden />, variant: "destructive" }}
+                title={t("project.deleteConfirm", { name: project.name })}
+                description={project.externalId ? t("project.deletePlatformWarning") : t("project.deleteWarning")}
+                action={deleteProject}
+                errorNs="portal.project.errors"
+                submitLabel={t("project.deleteForever")}
+                submitVariant="danger"
+                cancelLabel={t("common.cancel")}
+              >
+                <input type="hidden" name="locale" value={locale} />
+                <input type="hidden" name="projectId" value={projectId} />
+                <Field label={t("project.deleteTypeName")} htmlFor="pd-name" hint={<bdi>{project.name}</bdi>}>
+                  <Input id="pd-name" name="confirmName" required maxLength={200} autoComplete="off" />
+                </Field>
+              </FormDialog>
             </CardFooter>
-          </ActionForm>
-        </Card>
+          </Card>
+        </>
       )}
     </PanelPage>
   );

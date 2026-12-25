@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useEffect } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
+  ChevronDown,
   ChevronsUpDown,
   ExternalLink,
   Folder,
@@ -13,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Moon,
+  Store,
   Sun,
   UserRound,
   Users,
@@ -38,6 +40,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -62,17 +67,22 @@ export type SidebarLabels = {
   role: string;
 };
 
+type ProjectLink = { id: string; name: string; icon: string | null };
+type Platform = { key: string; name: string; logo: string | null; projects: ProjectLink[] };
+
 type Props = {
   locale: "fa" | "en";
   user: { name: string; email: string; initials: string };
   isAdmin: boolean;
-  projects: { id: string; name: string; icon: string | null }[];
+  projects: ProjectLink[];
+  /** Customers of connected platforms (MagnetFood's restaurants), one folded group each. */
+  platforms: Platform[];
   /** Admin-only "new project" dialog, rendered on the server and shown as a + next to the projects heading. */
   newProject?: React.ReactNode;
   labels: SidebarLabels;
 };
 
-export default function AppSidebar({ locale, user, isAdmin, projects, newProject, labels }: Props) {
+export default function AppSidebar({ locale, user, isAdmin, projects, platforms, newProject, labels }: Props) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
   const base = `/${locale}/portal`;
@@ -153,6 +163,16 @@ export default function AppSidebar({ locale, user, isAdmin, projects, newProject
           </SidebarGroup>
         )}
 
+        {platforms.length > 0 && (
+          <SidebarGroup>
+            <SidebarMenu>
+              {platforms.map((g) => (
+                <PlatformGroup key={g.key} platform={g} base={base} pathname={pathname} onPick={close} />
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
+        )}
+
         {isAdmin && (
           <SidebarGroup>
             <SidebarGroupLabel>{labels.admin}</SidebarGroupLabel>
@@ -195,6 +215,69 @@ export default function AppSidebar({ locale, user, isAdmin, projects, newProject
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
+  );
+}
+
+/** A platform's customers, folded away until opened or until one of them is the current page. */
+function PlatformGroup({
+  platform,
+  base,
+  pathname,
+  onPick,
+}: {
+  platform: Platform;
+  base: string;
+  pathname: string;
+  onPick: () => void;
+}) {
+  const { state, isMobile, setOpen: setSidebarOpen } = useSidebar();
+  const inside = platform.projects.some((p) => pathname === `${base}/projects/${p.id}`);
+  const [open, setOpen] = useState(inside);
+  useEffect(() => {
+    if (inside) setOpen(true);
+  }, [inside]);
+  const iconOnly = state === "collapsed" && !isMobile;
+  const listId = `platform-${platform.key}`;
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={platform.name}
+        aria-expanded={open && !iconOnly}
+        aria-controls={listId}
+        isActive={inside && (iconOnly || !open)}
+        onClick={() => {
+          // The icon-only sidebar has no room for the list, so widen it first.
+          if (iconOnly) {
+            setSidebarOpen(true);
+            setOpen(true);
+          } else setOpen(!open);
+        }}
+      >
+        {platform.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={platform.logo} alt="" className="size-4 shrink-0 rounded-[3px] object-contain" />
+        ) : (
+          <Store />
+        )}
+        <span className="flex-1 truncate">{platform.name}</span>
+        <ChevronDown className={open ? "rotate-180 transition-transform" : "transition-transform"} aria-hidden />
+      </SidebarMenuButton>
+      <SidebarMenuSub id={listId} hidden={!open} className={open ? undefined : "hidden"}>
+        {platform.projects.map((p) => {
+          const href = `${base}/projects/${p.id}`;
+          return (
+            <SidebarMenuSubItem key={p.id}>
+              <SidebarMenuSubButton asChild isActive={pathname === href}>
+                <Link href={href} onClick={onPick}>
+                  <span dir="auto">{p.name}</span>
+                </Link>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          );
+        })}
+      </SidebarMenuSub>
+    </SidebarMenuItem>
   );
 }
 

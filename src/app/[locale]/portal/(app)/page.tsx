@@ -12,7 +12,7 @@ import { asLocale, isTeam, requireUser, type Locale } from "@/lib/portal/access"
 import { db, schema } from "@/lib/portal/db";
 import { fmtNum } from "@/lib/portal/format";
 import { vapidKeys } from "@/lib/portal/push";
-import { dashboardFor, projectsFor } from "@/lib/portal/queries";
+import { dashboardFor, projectsFor, splitByPlatform, type ProjectRow } from "@/lib/portal/queries";
 import { cn } from "@/lib/utils";
 
 export default async function Dashboard({ params }: { params: Promise<{ locale: string }> }) {
@@ -32,6 +32,7 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
   // Suggest push to anyone with no device getting it yet.
   const pushKey = device ? null : (vapidKeys()?.publicKey ?? null);
 
+  const { own, platforms } = splitByPlatform(projects);
   const live = projects.filter((p) => p.status !== "archived");
   const openRequests = live.reduce((n, p) => n + p.openRequests, 0);
   const activeTasks = live.reduce((n, p) => n + p.activeTasks, 0);
@@ -41,7 +42,7 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
         { label: t("dashboard.stats.review"), value: data.review.length, icon: Inbox, highlight: data.review.length > 0 },
         { label: t("dashboard.stats.myTasks"), value: data.myTasks.length, icon: ListChecks },
         { label: t("dashboard.stats.waitingClient"), value: data.myRequests.length + data.myToTest.length, icon: CircleHelp },
-        { label: t("dashboard.stats.projects"), value: live.length, icon: FolderKanban },
+        { label: t("dashboard.stats.projects"), value: own.filter((p) => p.status !== "archived").length, icon: FolderKanban },
       ]
     : [
         {
@@ -118,51 +119,25 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
         </>
       )}
 
-      <section className="space-y-3">
-        <SectionHeading title={t("dashboard.projects")} />
-        {projects.length === 0 ? (
-          <Empty icon={FolderOpen}>
-            {user.role === "admin" ? t("project.noProjects") : t("dashboard.noProjects")}
-          </Empty>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3">
-            {projects.map((p) => (
-              <Card key={p.id} className="group relative flex flex-col transition-colors hover:border-foreground/25">
-                <CardHeader className="gap-1 space-y-0 pb-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <ProjectMark icon={p.icon} />
-                      <CardTitle className="min-w-0 text-base leading-snug">
-                        <Link
-                          href={`/${locale}/portal/projects/${p.id}`}
-                          className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                          dir="auto"
-                        >
-                          {p.name}
-                        </Link>
-                      </CardTitle>
-                    </div>
-                    {p.status !== "active" && <Badge tone="muted">{t(`projectStatus.${p.status}`)}</Badge>}
-                  </div>
-                  {p.description && (
-                    <CardDescription className="line-clamp-2 leading-6">{p.description}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardFooter className="mt-auto gap-4 border-t pt-4 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <MessageSquareText className="size-3.5" aria-hidden />
-                    {t("dashboard.openRequests", { count: fmtNum(p.openRequests, locale) })}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <ListChecks className="size-3.5" aria-hidden />
-                    {t("dashboard.activeTasks", { count: fmtNum(p.activeTasks, locale) })}
-                  </span>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-        )}
-      </section>
+      {(own.length > 0 || platforms.length === 0) && (
+        <section className="space-y-3">
+          <SectionHeading title={t("dashboard.projects")} />
+          {own.length === 0 ? (
+            <Empty icon={FolderOpen}>
+              {user.role === "admin" ? t("project.noProjects") : t("dashboard.noProjects")}
+            </Empty>
+          ) : (
+            <ProjectCards projects={own} locale={locale} />
+          )}
+        </section>
+      )}
+
+      {platforms.map((g) => (
+        <section key={g.key} className="space-y-3">
+          <SectionHeading title={g.name} description={t("dashboard.platformLead", { name: g.name })} />
+          <ProjectCards projects={g.projects} locale={locale} platform />
+        </section>
+      ))}
 
       {!team && data.recentTasks.length > 0 && (
         <section className="space-y-3">
@@ -171,6 +146,49 @@ export default async function Dashboard({ params }: { params: Promise<{ locale: 
         </section>
       )}
     </PanelPage>
+  );
+}
+
+/** A platform's cards leave the description out: it is the same text on every one. */
+async function ProjectCards({ projects, locale, platform = false }: { projects: ProjectRow[]; locale: Locale; platform?: boolean }) {
+  const t = await getTranslations({ locale, namespace: "portal" });
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3">
+      {projects.map((p) => (
+        <Card key={p.id} className="group relative flex flex-col transition-colors hover:border-foreground/25">
+          <CardHeader className="gap-1 space-y-0 pb-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <ProjectMark icon={p.icon} />
+                <CardTitle className="min-w-0 text-base leading-snug">
+                  <Link
+                    href={`/${locale}/portal/projects/${p.id}`}
+                    className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                    dir="auto"
+                  >
+                    {p.name}
+                  </Link>
+                </CardTitle>
+              </div>
+              {p.status !== "active" && <Badge tone="muted">{t(`projectStatus.${p.status}`)}</Badge>}
+            </div>
+            {p.description && !platform && (
+              <CardDescription className="line-clamp-2 leading-6">{p.description}</CardDescription>
+            )}
+          </CardHeader>
+          <CardFooter className="mt-auto gap-4 border-t pt-4 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <MessageSquareText className="size-3.5" aria-hidden />
+              {t("dashboard.openRequests", { count: fmtNum(p.openRequests, locale) })}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <ListChecks className="size-3.5" aria-hidden />
+              {t("dashboard.activeTasks", { count: fmtNum(p.activeTasks, locale) })}
+            </span>
+          </CardFooter>
+        </Card>
+      ))}
+    </div>
   );
 }
 

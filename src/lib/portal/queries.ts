@@ -36,23 +36,64 @@ export async function projectsFor(user: User) {
     .groupBy(schema.task.projectId);
 
   const brandIds = [...new Set(projects.map((p) => p.brandId).filter((b): b is string => Boolean(b)))];
-  const brands = brandIds.length
-    ? await db
-        .select({ id: schema.brand.id, name: schema.brand.name, logoKey: schema.brand.logoKey, updatedAt: schema.brand.updatedAt })
-        .from(schema.brand)
-        .where(inArray(schema.brand.id, brandIds))
-    : [];
+  const platforms = [...new Set(projects.map(platformKey).filter((k): k is string => Boolean(k)))];
+  const brands =
+    brandIds.length || platforms.length
+      ? await db
+          .select({
+            id: schema.brand.id,
+            name: schema.brand.name,
+            logoKey: schema.brand.logoKey,
+            updatedAt: schema.brand.updatedAt,
+            externalId: schema.brand.externalId,
+          })
+          .from(schema.brand)
+          .where(or(inArray(schema.brand.id, brandIds), inArray(schema.brand.externalId, platforms)))
+      : [];
 
   const rc = new Map(reqCounts.map((r) => [r.projectId, r.n]));
   const tc = new Map(taskCounts.map((r) => [r.projectId, r.n]));
   const bn = new Map(brands.map((b) => [b.id, b]));
+  const platformBrand = new Map(brands.map((b) => [b.externalId, b]));
+  const platformOf = (key: string | null) => {
+    if (!key) return null;
+    const b = platformBrand.get(key);
+    return { key, name: b?.name ?? key, logo: b ? logoUrl(b) : null };
+  };
   return projects.map((p) => ({
     ...p,
+    platform: platformOf(platformKey(p)),
     brandName: p.brandId ? (bn.get(p.brandId)?.name ?? null) : null,
     icon: projectIconUrl(p, p.brandId ? bn.get(p.brandId) : null),
     openRequests: rc.get(p.id) ?? 0,
     activeTasks: tc.get(p.id) ?? 0,
   }));
+}
+
+export type ProjectRow = Awaited<ReturnType<typeof projectsFor>>[number];
+
+/** The connected platform that created a project ("magnet" for "magnet:12"), or null for one made by hand. */
+function platformKey(p: { externalId: string | null }) {
+  return p.externalId?.split(":")[0] ?? null;
+}
+
+/**
+ * Keeps the customers of a connected platform (MagnetFood's restaurants) out
+ * of the team's own projects: those first, then one group per platform.
+ */
+export function splitByPlatform(projects: ProjectRow[]) {
+  const own: ProjectRow[] = [];
+  const platforms = new Map<string, NonNullable<ProjectRow["platform"]> & { projects: ProjectRow[] }>();
+  for (const p of projects) {
+    if (!p.platform) {
+      own.push(p);
+      continue;
+    }
+    const group = platforms.get(p.platform.key) ?? { ...p.platform, projects: [] };
+    group.projects.push(p);
+    platforms.set(p.platform.key, group);
+  }
+  return { own, platforms: [...platforms.values()] };
 }
 
 const assignee = alias(schema.user, "assignee");

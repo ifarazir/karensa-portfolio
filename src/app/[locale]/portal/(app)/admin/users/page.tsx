@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { and, desc, gt, isNull } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { MailPlus, RotateCw, Users, X } from "lucide-react";
@@ -17,6 +18,7 @@ import { inviteUser, resendInvite, revokeInvite, setUserActive, setUserRole } fr
 import { db, schema } from "@/lib/portal/db";
 import { USER_ROLES } from "@/lib/portal/db/schema";
 import { fmtDate, listSep } from "@/lib/portal/format";
+import { projectsFor, splitByPlatform } from "@/lib/portal/queries";
 
 export default async function AdminUsers({ params }: { params: Promise<{ locale: string }> }) {
   const locale = asLocale((await params).locale);
@@ -27,7 +29,7 @@ export default async function AdminUsers({ params }: { params: Promise<{ locale:
     // People of a connected platform only sign what they send; they have no account to manage.
     db.select().from(schema.user).where(isNull(schema.user.externalId)).orderBy(desc(schema.user.createdAt)),
     db.select().from(schema.projectMember),
-    db.select({ id: schema.project.id, name: schema.project.name }).from(schema.project).orderBy(schema.project.name),
+    projectsFor(admin),
     db
       .select()
       .from(schema.invitation)
@@ -40,6 +42,8 @@ export default async function AdminUsers({ params }: { params: Promise<{ locale:
       )
       .orderBy(desc(schema.invitation.createdAt)),
   ]);
+  const { own, platforms } = splitByPlatform([...projects].sort((a, b) => a.name.localeCompare(b.name, locale)));
+  const projectGroups = [{ key: "own", name: null, projects: own }, ...platforms];
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
   const roles = USER_ROLES.map((r) => ({ value: r, label: t(`role.${r}`) }));
 
@@ -83,11 +87,16 @@ export default async function AdminUsers({ params }: { params: Promise<{ locale:
             {t("users.projects")} <span className="font-normal text-muted-foreground">({t("common.optional")})</span>
           </legend>
           <div className="max-h-44 space-y-2.5 overflow-y-auto rounded-md border p-3">
-            {projects.map((p) => (
-              <div key={p.id} className="flex items-center gap-2.5">
-                <Checkbox id={`inv-p-${p.id}`} name="projectIds" value={p.id} />
-                <Label htmlFor={`inv-p-${p.id}`} className="font-normal">{p.name}</Label>
-              </div>
+            {projectGroups.map((g) => (
+              <Fragment key={g.key}>
+                {g.name && <p className="pt-1 text-xs font-medium text-muted-foreground">{g.name}</p>}
+                {g.projects.map((p) => (
+                  <div key={p.id} className="flex items-center gap-2.5">
+                    <Checkbox id={`inv-p-${p.id}`} name="projectIds" value={p.id} />
+                    <Label htmlFor={`inv-p-${p.id}`} className="font-normal">{p.name}</Label>
+                  </div>
+                ))}
+              </Fragment>
             ))}
           </div>
         </fieldset>

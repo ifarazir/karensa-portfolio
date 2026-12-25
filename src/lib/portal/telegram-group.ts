@@ -52,7 +52,12 @@ export async function unlinkGroup(projectId: string) {
     .update(schema.project)
     .set({ ...CLEARED, telegramGroupLinkToken: null, telegramGroupLinkExpiresAt: null, telegramGroupLinkLocale: null })
     .where(eq(schema.project.id, projectId));
-  if (p?.chatId) await reply(p.chatId, tr(p.locale ?? "fa")("groupUnlinked", { project: p.name })).catch(() => {});
+  if (p?.chatId) await sayUnlinked(p.chatId, p.locale, p.name);
+}
+
+/** Tells a group the project's notifications stop here. Never fails: the bot may already be out of the group. */
+export async function sayUnlinked(chatId: string, locale: Locale | null, project: string) {
+  await reply(chatId, tr(locale ?? "fa")("groupUnlinked", { project })).catch(() => {});
 }
 
 /* ------------------------------ posting ------------------------------ */

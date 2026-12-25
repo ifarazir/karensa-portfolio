@@ -180,7 +180,8 @@
     "pushDoneBody": "Send a test notification to see how they arrive. Manage your devices on your account page.",
     "pushClose": "Close",
     "toTest": "Ready for you to test",
-    "toTestLead": "These tasks are done on our side. Check them and mark them done or ask for changes."
+    "toTestLead": "These tasks are done on our side. Check them and mark them done or ask for changes.",
+    "platformLead": "Projects created from the {name} panel."
   },
   "project": {
     "requests": "Requests",
@@ -231,9 +232,18 @@
       "logo_type": "The icon must be PNG, JPG, WebP, GIF, AVIF, SVG or ICO.",
       "logo_large": "The icon is larger than 2 MB.",
       "not_found": "This project wasn't found.",
-      "generic": "Couldn't save. Try again."
+      "generic": "Couldn't save. Try again.",
+      "name_mismatch": "That doesn't match the project name."
     },
-    "resources": "Resources"
+    "resources": "Resources",
+    "ownProjects": "Karensa projects",
+    "delete": "Delete project",
+    "deleteLead": "If the work is simply finished, set the status to “Archived” instead and its history stays.",
+    "deleteConfirm": "Delete the project “{name}”?",
+    "deleteWarning": "All of this project's requests, tasks, conversations, resources and files are deleted for good. This can't be undone.",
+    "deletePlatformWarning": "All of this project's requests, tasks, conversations, resources and files are deleted for good, and the customer no longer sees them in their own panel. If the customer uses the support section again, a new, empty project is created for them.",
+    "deleteTypeName": "Type the project name to confirm",
+    "deleteForever": "Delete forever"
   },
   "request": {
     "newTitle": "New request",

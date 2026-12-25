@@ -12,7 +12,7 @@ import { initials } from "@/components/portal/ui";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { asLocale, requireUser } from "@/lib/portal/access";
 import { createProject } from "@/lib/portal/actions/admin";
-import { brandOptions, projectsFor } from "@/lib/portal/queries";
+import { brandOptions, projectsFor, splitByPlatform, type ProjectRow } from "@/lib/portal/queries";
 
 export default async function AppLayout({
   children,
@@ -30,6 +30,8 @@ export default async function AppLayout({
   ]);
   const defaultOpen = jar.get("sidebar_state")?.value !== "false";
   const isAdmin = user.role === "admin";
+  const { own, platforms } = splitByPlatform(projects.filter((p) => p.status !== "archived"));
+  const link = (p: ProjectRow) => ({ id: p.id, name: p.name, icon: p.icon });
 
   const newProject = isAdmin ? (
     <FormDialog
@@ -63,7 +65,8 @@ export default async function AppLayout({
           locale={locale}
           isAdmin={isAdmin}
           user={{ name: user.name, email: user.email, initials: initials(user.name) }}
-          projects={projects.filter((p) => p.status !== "archived").map((p) => ({ id: p.id, name: p.name, icon: p.icon }))}
+          projects={own.map(link)}
+          platforms={platforms.map((g) => ({ key: g.key, name: g.name, logo: g.logo, projects: g.projects.map(link) }))}
           newProject={newProject}
           labels={{
             title: t("title"),

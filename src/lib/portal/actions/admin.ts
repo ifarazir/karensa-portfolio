@@ -3,13 +3,14 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { requireAdmin } from "../access";
 import { db, schema } from "../db";
 import { PROJECT_STATUSES, USER_ROLES } from "../db/schema";
 import { localeOf, oneOf, optStr, str, uuid, UUID_RE, type FormState } from "../form";
 import { notifyAddedToProject, notifyInvite } from "../notify";
 import { filesFrom, LogoError, removeStored, saveImage } from "../storage";
+import { sayUnlinked } from "../telegram-group";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVITE_DAYS = 7;
@@ -83,6 +84,65 @@ export async function updateProject(_prev: FormState, form: FormData): Promise<F
   if (icon && current.iconKey) await removeStored(current.iconKey);
   refresh();
   return { ok: "saved" };
+}
+
+/** A typed name compared loosely: spaces, half-spaces, letter case and Arabic ي/ك don't matter. */
+function looseName(name: string) {
+  return name
+    .normalize("NFKC")
+    .replace(/[\s\u200c\u200d\u200e\u200f]/g, "")
+    .replace(/[\u064a\u0649]/g, "\u06cc")
+    .replace(/\u0643/g, "\u06a9")
+    .toLowerCase();
+}
+
+/**
+ * Deletes a project for good, with its requests, tasks, comments, resources
+ * and files (the rows go by cascade). The admin has to type its name. A
+ * platform's project can come back: the platform creates a new, empty one the
+ * next time its customer needs it (integrations/magnet.ts).
+ */
+export async function deleteProject(_prev: FormState, form: FormData): Promise<FormState> {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const id = uuid(form, "projectId");
+  const typed = looseName(str(form, "confirmName", 200));
+
+  const res = await db.transaction(async (tx) => {
+    // Locked, so nothing can be filed or uploaded to it between listing its files and deleting it.
+    const [project] = await tx.select().from(schema.project).where(eq(schema.project.id, id)).for("update");
+    if (!project) return { error: "not_found" };
+    if (typed !== looseName(project.name)) return { error: "name_mismatch" };
+
+    const attachments = await tx
+      .select({ key: schema.attachment.storageKey })
+      .from(schema.attachment)
+      .where(eq(schema.attachment.projectId, id));
+    const resources = await tx
+      .select({ key: schema.resource.fileKey })
+      .from(schema.resource)
+      .where(eq(schema.resource.projectId, id));
+
+    // An open invitation still naming the project would fail when it is accepted.
+    await tx
+      .update(schema.invitation)
+      .set({ projectIds: sql`${schema.invitation.projectIds} - ${id}::text` })
+      .where(sql`${schema.invitation.projectIds} @> ${JSON.stringify([id])}::jsonb`);
+    await tx.delete(schema.project).where(eq(schema.project.id, id));
+    // The platform's people exist only to sign what they sent in this project.
+    if (project.externalId) {
+      await tx.delete(schema.user).where(sql`starts_with(${schema.user.externalId}, ${`${project.externalId}:`})`);
+    }
+    return { project, keys: [project.iconKey, ...attachments.map((a) => a.key), ...resources.map((r) => r.key)] };
+  });
+  if ("error" in res) return { error: res.error };
+
+  // Only once the rows are gone for sure: a rolled-back delete must not lose files.
+  for (const key of res.keys) if (key) await removeStored(key);
+  const { telegramGroupChatId, telegramGroupLocale, name } = res.project;
+  if (telegramGroupChatId) await sayUnlinked(telegramGroupChatId, telegramGroupLocale, name);
+  refresh();
+  redirect(`/${locale}/portal/admin/projects`);
 }
 
 /** The form's brandId if it names an existing brand, else null ("no brand"). */
