@@ -45,6 +45,12 @@ export const user = pgTable("user", {
   baleLinkExpiresAt: timestamp("bale_link_expires_at"),
   // Email topics the user switched off on the account page (EMAIL_TOPICS). Empty: every email.
   emailOff: text("email_off").array().$type<EmailTopic[]>().notNull().default(sql`'{}'::text[]`),
+  /**
+   * Set on people who act through a connected platform (lib/portal/integrations/magnet.ts),
+   * e.g. "magnet:12:5". They only put a name on what they send: inactive, no
+   * account, no membership, so they can't sign in and get no notifications.
+   */
+  externalId: text("external_id").unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -186,9 +192,29 @@ export const brand = pgTable("brand", {
   /** Logo file under UPLOAD_DIR, served by /api/portal/brands/[id]/logo. */
   logoKey: text("logo_key"),
   logoType: text("logo_type"),
+  /** The connected platform whose customers become projects of this brand, e.g. "magnet". */
+  externalId: text("external_id").unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/**
+ * The standing team of a brand fed by a connected platform: staff who are made
+ * members of every project the platform creates in it.
+ */
+export const brandStaff = pgTable(
+  "brand_staff",
+  {
+    brandId: uuid("brand_id")
+      .notNull()
+      .references(() => brand.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.brandId, t.userId] })],
+);
 
 export const project = pgTable("project", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -212,6 +238,8 @@ export const project = pgTable("project", {
   telegramGroupLinkExpiresAt: timestamp("telegram_group_link_expires_at"),
   /** Language for the group a pending link will add; becomes telegramGroupLocale once used. */
   telegramGroupLinkLocale: text("telegram_group_link_locale").$type<"fa" | "en">(),
+  /** Set on projects a connected platform created for one of its customers, e.g. "magnet:12". */
+  externalId: text("external_id").unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -283,6 +311,8 @@ export const request = pgTable(
     mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => request.id, {
       onDelete: "set null",
     }),
+    /** The sending form's id on a connected platform, so a retried submit can't file it twice. */
+    externalId: text("external_id").unique(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

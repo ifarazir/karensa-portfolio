@@ -564,6 +564,12 @@
       "logo_large": "The logo is larger than 2 MB.",
       "not_found": "This brand wasn't found.",
       "generic": "Couldn't save. Please try again."
+    },
+    "staff": {
+      "title": "Standing team",
+      "lead": "These people join every restaurant's project automatically and get its notifications. Admins see everything without being members.",
+      "empty": "There is no staff member in the portal yet. Invite someone with the staff role from Users. Until then, notifications go to the admins.",
+      "saved": "Standing team saved."
     }
   },
   "editor": {

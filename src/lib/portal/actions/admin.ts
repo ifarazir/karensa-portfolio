@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { requireAdmin } from "../access";
 import { db, schema } from "../db";
 import { PROJECT_STATUSES, USER_ROLES } from "../db/schema";
@@ -181,6 +181,60 @@ export async function deleteBrand(form: FormData) {
   if (b) for (const f of files) if (f.key) await removeStored(f.key);
   refresh();
   redirect(`/${locale}/portal/admin/brands`);
+}
+
+/**
+ * Sets the standing team of a brand fed by a connected platform. The change
+ * also reaches the projects the platform already created: whoever is added
+ * joins them, whoever is removed leaves them. Projects made by hand keep their
+ * own members.
+ */
+export async function updateBrandStaff(_prev: FormState, form: FormData): Promise<FormState> {
+  const locale = localeOf(form);
+  await requireAdmin(locale);
+  const brandId = uuid(form, "brandId");
+  const [brand] = await db.select().from(schema.brand).where(eq(schema.brand.id, brandId));
+  if (!brand?.externalId) return { error: "not_found" };
+
+  const picked = form.getAll("staffIds").filter((v): v is string => typeof v === "string");
+  await db.transaction(async (tx) => {
+    const staff = picked.length
+      ? await tx
+          .select({ id: schema.user.id })
+          .from(schema.user)
+          .where(and(inArray(schema.user.id, picked), eq(schema.user.role, "staff"), eq(schema.user.active, true)))
+      : [];
+    const next = new Set(staff.map((s) => s.id));
+    const current = await tx
+      .select({ userId: schema.brandStaff.userId })
+      .from(schema.brandStaff)
+      .where(eq(schema.brandStaff.brandId, brandId));
+    const added = [...next].filter((id) => !current.some((c) => c.userId === id));
+    const removed = current.map((c) => c.userId).filter((id) => !next.has(id));
+    const projects = await tx
+      .select({ id: schema.project.id })
+      .from(schema.project)
+      .where(and(eq(schema.project.brandId, brandId), isNotNull(schema.project.externalId)));
+    const projectIds = projects.map((p) => p.id);
+
+    if (removed.length) {
+      await tx
+        .delete(schema.brandStaff)
+        .where(and(eq(schema.brandStaff.brandId, brandId), inArray(schema.brandStaff.userId, removed)));
+      if (projectIds.length) {
+        await tx
+          .delete(schema.projectMember)
+          .where(and(inArray(schema.projectMember.projectId, projectIds), inArray(schema.projectMember.userId, removed)));
+      }
+    }
+    if (added.length) {
+      await tx.insert(schema.brandStaff).values(added.map((userId) => ({ brandId, userId }))).onConflictDoNothing();
+      const rows = projectIds.flatMap((projectId) => added.map((userId) => ({ projectId, userId })));
+      if (rows.length) await tx.insert(schema.projectMember).values(rows).onConflictDoNothing();
+    }
+  });
+  refresh();
+  return { ok: "saved" };
 }
 
 /* ----------------------------- members ---------------------------- */

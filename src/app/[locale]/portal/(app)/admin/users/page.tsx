@@ -24,7 +24,8 @@ export default async function AdminUsers({ params }: { params: Promise<{ locale:
   const t = await getTranslations({ locale, namespace: "portal" });
 
   const [users, memberships, projects, invites] = await Promise.all([
-    db.select().from(schema.user).orderBy(desc(schema.user.createdAt)),
+    // People of a connected platform only sign what they send; they have no account to manage.
+    db.select().from(schema.user).where(isNull(schema.user.externalId)).orderBy(desc(schema.user.createdAt)),
     db.select().from(schema.projectMember),
     db.select({ id: schema.project.id, name: schema.project.name }).from(schema.project).orderBy(schema.project.name),
     db

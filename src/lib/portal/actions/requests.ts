@@ -11,12 +11,12 @@ import {
   requireUser,
   type Locale,
 } from "../access";
+import { submitAnswers, submitRequest, withdraw } from "../client-ops";
 import { db, schema } from "../db";
 import {
   PRIORITIES,
   QUESTION_KINDS,
   REQUEST_TYPES,
-  type Answers,
   type FieldChange,
   type Question,
   type Request,
@@ -27,16 +27,13 @@ import { addEvent } from "../events";
 import { dateOrNull, localeOf, oneOf, optStr, str, uuid, type FormState } from "../form";
 import {
   notifyAssigned,
-  notifyNewRequest,
   notifyRequestEdited,
   notifyRequestMerged,
   notifyRequestDecision,
-  notifyRoundAnswered,
   notifyRoundSent,
 } from "../notify";
 import { mergeCandidates } from "../queries";
 import { richTextFrom, richTextToPlain, sanitizeRichText, toRichHtml } from "../richtext";
-import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
 
 function refresh() {
   revalidatePath("/[locale]/portal", "layout");
@@ -57,12 +54,6 @@ async function managed(form: FormData) {
   return { locale, user, req, project };
 }
 
-function uploadError(err: unknown): FormState {
-  if (err instanceof UploadError) return { error: err.code };
-  console.error("[portal] request action failed:", err);
-  return { error: "generic" };
-}
-
 /* ------------------------------ create ------------------------------ */
 
 export async function createRequest(_prev: FormState, form: FormData): Promise<FormState> {
@@ -71,40 +62,14 @@ export async function createRequest(_prev: FormState, form: FormData): Promise<F
   const projectId = uuid(form, "projectId");
   await requireProjectView(user, projectId);
 
-  const title = str(form, "title", 200);
-  const description = richTextFrom(form, "description");
-  const files = filesFrom(form, "files");
-  if (!title) return { error: "missing_fields" };
-  // Attached files can carry the whole request (a brief, a screenshot), so the text is optional then.
-  if (!description && files.length === 0) return { error: "missing_description" };
-
-  let id: string;
-  try {
-    checkFiles(files);
-    const [req] = await db
-      .insert(schema.request)
-      .values({
-        projectId,
-        type: oneOf(str(form, "type"), REQUEST_TYPES, "feature"),
-        title,
-        description,
-        priority: oneOf(str(form, "priority"), PRIORITIES, "normal"),
-        createdById: user.id,
-      })
-      .returning();
-    id = req.id;
-    const saved = await saveFiles(files, { projectId, requestId: req.id, uploadedById: user.id });
-    await addEvent({ projectId, requestId: req.id, actorId: user.id, kind: "created" });
-    const [project] = await db.select().from(schema.project).where(eq(schema.project.id, projectId));
-    await notifyNewRequest(req, project, user, saved.length);
-  } catch (err) {
-    return uploadError(err);
-  }
+  const [project] = await db.select().from(schema.project).where(eq(schema.project.id, projectId));
+  const res = await submitRequest(user, project, form);
+  if ("error" in res) return res;
 
   refresh();
   // Echo the form's draft id so the next page can drop the draft that was just sent.
   const draftId = str(form, "draftId", 64);
-  redirect(`/${locale}/portal/requests/${id}${DRAFT_ID_RE.test(draftId) ? `?draft=${draftId}` : ""}`);
+  redirect(`/${locale}/portal/requests/${res.id}${DRAFT_ID_RE.test(draftId) ? `?draft=${draftId}` : ""}`);
 }
 
 /* --------------------------- team actions --------------------------- */
@@ -498,9 +463,7 @@ export async function withdrawRequest(form: FormData) {
   const user = await requireUser(locale);
   const { req } = await loadRequest(uuid(form, "requestId"));
   await requireProjectView(user, req.projectId);
-  if (["converted", "rejected", "withdrawn", "merged"].includes(req.status)) return;
-  await setStatus(req.id, req.projectId, user, req.status, "withdrawn");
-  refresh();
+  if (await withdraw(user, req)) refresh();
 }
 
 export async function answerRound(_prev: FormState, form: FormData): Promise<FormState> {
@@ -511,66 +474,8 @@ export async function answerRound(_prev: FormState, form: FormData): Promise<For
   if (!round || round.answeredAt) return { error: "generic" };
   const { req, project } = await loadRequest(round.requestId);
   await requireProjectView(user, req.projectId);
-  if (req.status === "merged") return { error: "generic" };
-
-  const answers: Answers = {};
-  const fileQuestions: { id: string; files: File[] }[] = [];
-
-  for (const q of round.questions) {
-    const field = `q_${q.id}`;
-    if (q.kind === "file") {
-      const files = filesFrom(form, field);
-      if (q.required && files.length === 0) return { error: "missing_answers" };
-      fileQuestions.push({ id: q.id, files });
-      continue;
-    }
-    if (q.kind === "multi") {
-      const picked = form
-        .getAll(field)
-        .filter((v): v is string => typeof v === "string" && (q.options ?? []).includes(v));
-      if (q.required && picked.length === 0) return { error: "missing_answers" };
-      if (picked.length) answers[q.id] = picked;
-      continue;
-    }
-    let value = str(form, field, 20000);
-    if (q.kind === "single" && value && !(q.options ?? []).includes(value)) value = "";
-    if (q.kind === "yesno" && value && value !== "yes" && value !== "no") value = "";
-    if (q.required && !value) return { error: "missing_answers" };
-    if (value) answers[q.id] = value;
-  }
-
-  try {
-    for (const fq of fileQuestions) {
-      const saved = await saveFiles(fq.files, {
-        projectId: req.projectId,
-        requestId: req.id,
-        roundId: round.id,
-        uploadedById: user.id,
-      });
-      if (saved.length) answers[fq.id] = saved.map((s) => s.id);
-    }
-  } catch (err) {
-    return uploadError(err);
-  }
-
-  await db
-    .update(schema.requestRound)
-    .set({ answers, answeredById: user.id, answeredAt: new Date() })
-    .where(eq(schema.requestRound.id, round.id));
-  if (req.status === "needs_info") {
-    await db
-      .update(schema.request)
-      .set({ status: "in_review", updatedAt: new Date() })
-      .where(eq(schema.request.id, req.id));
-  }
-  await addEvent({
-    projectId: req.projectId,
-    requestId: req.id,
-    actorId: user.id,
-    kind: "round_answered",
-    meta: { roundId: round.id },
-  });
-  await notifyRoundAnswered(req, project, user, { position: round.position, questions: round.questions, answers });
+  const res = await submitAnswers(user, round, req, project, form);
+  if ("error" in res) return res;
   refresh();
   return { ok: "sent" };
 }

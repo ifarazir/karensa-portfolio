@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { FolderGit2, FolderOpen, Globe, Lock, Mail, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import BrandFields from "@/components/portal/BrandFields";
+import BrandStaffCard from "@/components/portal/BrandStaffCard";
 import { ServicesCard, WalletsCard } from "@/components/portal/BrandServices";
 import ProjectFields from "@/components/portal/ProjectFields";
 import { AddResource, ResourceList } from "@/components/portal/Resources";
@@ -199,6 +200,8 @@ export default async function BrandPage({ params }: { params: Promise<{ locale: 
         </div>
 
         <div className="grid gap-6">
+          {brand.externalId && <BrandStaffCard brandId={brand.id} locale={locale} />}
+
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t("brand.contact")}</CardTitle>

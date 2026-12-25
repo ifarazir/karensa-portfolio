@@ -341,6 +341,20 @@ export async function brandDetail(brandId: string) {
   };
 }
 
+/** Everyone who can be on a brand's standing team, and who is (see brandStaff). */
+export async function brandStaffOptions(brandId: string) {
+  const [people, current] = await Promise.all([
+    db
+      .select({ id: schema.user.id, name: schema.user.name, email: schema.user.email })
+      .from(schema.user)
+      .where(and(eq(schema.user.role, "staff"), eq(schema.user.active, true)))
+      .orderBy(asc(schema.user.name)),
+    db.select({ userId: schema.brandStaff.userId }).from(schema.brandStaff).where(eq(schema.brandStaff.brandId, brandId)),
+  ]);
+  const on = new Set(current.map((c) => c.userId));
+  return people.map((p) => ({ ...p, member: on.has(p.id) }));
+}
+
 /** Resources of a project or a brand, grouped by kind in the caller; internal ones only for the team. */
 export async function listResources(owner: { projectId: string } | { brandId: string }, includeInternal: boolean) {
   const ownerCond =

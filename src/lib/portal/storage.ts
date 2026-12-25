@@ -81,6 +81,57 @@ export async function removeStored(storageKey: string) {
 }
 
 
+const INLINE = /^(image\/(png|jpe?g|gif|webp|avif)|application\/pdf|video\/(mp4|webm))$/;
+
+/** Response for an attachment, once the caller has checked who may read it. */
+export async function attachmentResponse(file: { storageKey: string; mimeType: string; fileName: string }) {
+  let data: Buffer;
+  try {
+    data = await readStored(file.storageKey);
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  const disposition = INLINE.test(file.mimeType) ? "inline" : "attachment";
+  return new Response(new Uint8Array(data), {
+    headers: {
+      "Content-Type": file.mimeType,
+      "Content-Length": String(data.length),
+      "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=3600",
+    },
+  });
+}
+
+/** Raster types only: SVG can carry script. Each is checked against the file's first bytes. */
+const SIGNATURES: Record<string, (b: Buffer) => boolean> = {
+  "image/png": (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  "image/gif": (b) => b.subarray(0, 4).toString("latin1") === "GIF8",
+  "image/webp": (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP",
+  "image/avif": (b) => b.subarray(4, 12).toString("latin1").startsWith("ftypavi"),
+};
+
+const INLINE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Stores an image placed inside a rich-text description: a project attachment
+ * with no request or task, so it stays out of the files list and is served
+ * under the project's access rules.
+ */
+export async function saveInlineImage(
+  file: unknown,
+  projectId: string,
+  uploadedById: string,
+): Promise<{ error: string; status: number } | { id: string; url: string }> {
+  if (!(file instanceof File) || file.size === 0) return { error: "missing_file", status: 400 };
+  if (file.size > INLINE_IMAGE_MAX_BYTES) return { error: "too_large", status: 413 };
+  const head = Buffer.from(await file.slice(0, 16).arrayBuffer());
+  if (!SIGNATURES[file.type]?.(head)) return { error: "image_type", status: 415 };
+  const [saved] = await saveFiles([file], { projectId, uploadedById });
+  return { id: saved.id, url: `/api/portal/files/${saved.id}` };
+}
+
 /* ------------------------- brand logos, project icons ------------------------- */
 
 const IMAGE_TYPES: Record<string, string> = {

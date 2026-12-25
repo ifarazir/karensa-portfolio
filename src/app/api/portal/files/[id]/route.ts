@@ -1,9 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getCurrentUser, isTeam, projectAccess } from "@/lib/portal/access";
 import { db, schema } from "@/lib/portal/db";
-import { readStored, removeStored } from "@/lib/portal/storage";
-
-const INLINE = /^(image\/(png|jpe?g|gif|webp|avif)|application\/pdf|video\/(mp4|webm))$/;
+import { attachmentResponse, removeStored } from "@/lib/portal/storage";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,23 +24,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (ev?.internal) return new Response("Not found", { status: 404 });
   }
 
-  let data: Buffer;
-  try {
-    data = await readStored(file.storageKey);
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
-
-  const disposition = INLINE.test(file.mimeType) ? "inline" : "attachment";
-  return new Response(new Uint8Array(data), {
-    headers: {
-      "Content-Type": file.mimeType,
-      "Content-Length": String(data.length),
-      "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, max-age=3600",
-    },
-  });
+  return attachmentResponse(file);
 }
 
 /** How long after upload the uploader may still delete an inline image. */

@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { assignableUsers, isTeam, requireProjectManage, requireProjectView, requireUser } from "../access";
+import { acceptTask, sendTaskBack } from "../client-ops";
 import { db, schema } from "../db";
 import { PRIORITIES, TASK_STATUSES } from "../db/schema";
 import { addEvent } from "../events";
 import { dateOrNull, localeOf, oneOf, str, uuid, type FormState } from "../form";
-import { notifyAssigned, notifyTaskReview, notifyTaskStatus } from "../notify";
+import { notifyAssigned, notifyTaskStatus } from "../notify";
 import { richTextFrom, richTextToPlain } from "../richtext";
 import { checkFiles, filesFrom, saveFiles, UploadError } from "../storage";
 import { canMoveTask } from "../task-flow";
@@ -152,54 +153,15 @@ async function reviewable(form: FormData) {
 export async function approveTask(form: FormData) {
   const ctx = await reviewable(form);
   if (!ctx) return;
-  const { user, task, project } = ctx;
-  await db
-    .update(schema.task)
-    .set({ status: "done", completedAt: new Date(), updatedAt: new Date() })
-    .where(eq(schema.task.id, task.id));
-  await addEvent({
-    projectId: task.projectId,
-    taskId: task.id,
-    actorId: user.id,
-    kind: "approved",
-    meta: { from: task.status, to: "done" },
-  });
-  await notifyTaskReview(task, project, user, true, null);
-  refresh();
+  if (await acceptTask(ctx.user, ctx.task, ctx.project)) refresh();
 }
 
-/** "Needs changes": the client says what to fix (rich text and files) and the task goes back to in progress. */
+/** "Needs changes": the client says what to fix and the task goes back to in progress. */
 export async function requestTaskChanges(_prev: FormState, form: FormData): Promise<FormState> {
   const ctx = await reviewable(form);
   if (!ctx) return { error: "generic" };
-  const { user, task, project } = ctx;
-  const changes = richTextFrom(form, "changes");
-  if (!changes) return { error: "changes_required" };
-
-  let fileCount = 0;
-  try {
-    const files = filesFrom(form, "files");
-    checkFiles(files);
-    await db
-      .update(schema.task)
-      .set({ status: "in_progress", completedAt: null, updatedAt: new Date() })
-      .where(eq(schema.task.id, task.id));
-    const ev = await addEvent({
-      projectId: task.projectId,
-      taskId: task.id,
-      actorId: user.id,
-      kind: "changes_requested",
-      body: changes,
-      meta: { from: task.status, to: "in_progress" },
-    });
-    fileCount = (await saveFiles(files, { projectId: task.projectId, taskId: task.id, eventId: ev.id, uploadedById: user.id }))
-      .length;
-  } catch (err) {
-    if (err instanceof UploadError) return { error: err.code };
-    console.error("[portal] requestTaskChanges failed:", err);
-    return { error: "generic" };
-  }
-  await notifyTaskReview(task, project, user, false, changes, fileCount);
+  const res = await sendTaskBack(ctx.user, ctx.task, ctx.project, form);
+  if ("error" in res) return res;
   refresh();
   return { ok: "sent" };
 }
