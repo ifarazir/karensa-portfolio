@@ -12,7 +12,7 @@ import { effectiveMin } from "./wallet-runway";
 import { cardToPush, sendPush, subscriptionsOf } from "./push";
 import { richTextToPlain } from "./richtext";
 import { sendTelegramCard, teamChatId, type TelegramCard, type Tone } from "./telegram";
-import { baleTeamChatId, sendBaleCard } from "./bale";
+import { baleConfigured, baleTeamChatId, sendBaleCard } from "./bale";
 import { sendToGroup } from "./telegram-group";
 
 /**
@@ -796,4 +796,113 @@ export async function notifyLowBalance(brand: Pick<Brand, "id" | "name">, w: Bra
       }),
     { team: true },
   );
+}
+
+/* --------------------------- MagnetFood alerts --------------------------- */
+
+export type MagnetAlert = {
+  level: "danger" | "warn" | "success";
+  title: string;
+  /** Null: about the platform, or several restaurants at once. */
+  restaurant: string | null;
+  facts: { label: string; value: string }[];
+  text: string | null;
+  /** In MagnetFood's back office. */
+  url: string;
+};
+
+const MAGNET_LEVEL = {
+  danger: { emoji: "🚨", accent: "#dc2626" },
+  warn: { emoji: "🔔", accent: "#d97706" },
+  success: { emoji: "✅", accent: "#15803d" },
+} as const;
+
+/** Each messenger chat an alert goes to: the team's, and those of admins who linked their own. */
+function magnetChats(admins: Recipient[]) {
+  const chats = new Map<string, { locale: Locale; send: (c: TelegramCard) => Promise<void> }>();
+  const add = (app: "telegram" | "bale", chat: string | null, locale: Locale) => {
+    if (!chat || chats.has(`${app}:${chat}`)) return;
+    const post = app === "telegram" ? sendTelegramCard : sendBaleCard;
+    chats.set(`${app}:${chat}`, { locale, send: (c) => post(c, chat, { throwErrors: true }) });
+  };
+  if (process.env.TELEGRAM_BOT_TOKEN) {
+    add("telegram", teamChatId(), "fa");
+    for (const r of admins) add("telegram", r.telegramChatId, r.locale as Locale);
+  }
+  if (baleConfigured()) {
+    add("bale", baleTeamChatId(), "fa");
+    for (const r of admins) add("bale", r.baleChatId, r.locale as Locale);
+  }
+  return [...chats.values()];
+}
+
+/** How many chats an alert would go to now. */
+export async function magnetChatCount() {
+  return magnetChats(await adminRecipients()).length;
+}
+
+const ATTEMPTS = 2;
+/** Both attempts together stay under the 30 seconds MagnetFood waits (KarensaPortal::alert). */
+const ATTEMPT_MS = 10_000;
+
+async function attempt(send: () => Promise<void>) {
+  for (let n = 1; ; n++) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        send(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("no answer in time")), ATTEMPT_MS);
+        }),
+      ]);
+      return true;
+    } catch (err) {
+      console.error(`[magnet] alert, attempt ${n}:`, err);
+      if (n >= ATTEMPTS) return false;
+      await new Promise((r) => setTimeout(r, 1000));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+/**
+ * MagnetFood's back-office alerts (integrations/magnet-alerts.ts), written in
+ * Persian over there. To messengers and devices only: too frequent for email.
+ * Waits for the messengers and says how many chats took it, so the sender can
+ * try again when none did. When only some did it is not sent again: the others
+ * would get it twice.
+ */
+export async function magnetAlert(a: MagnetAlert) {
+  const admins = await adminRecipients();
+  const card = (l: Locale): TelegramCard => {
+    const t = tr(l);
+    return {
+      locale: l,
+      ...MAGNET_LEVEL[a.level],
+      kicker: t(`telegram.magnet.${a.level}`),
+      context: [t("telegram.magnet.name"), ...(a.restaurant ? [a.restaurant] : [])],
+      title: a.title,
+      chips: [],
+      facts: a.facts.map((f) => ({ icon: "▫️", ...f })),
+      ...(a.text ? { section: { icon: "📋", label: t("telegram.description"), text: a.text } } : {}),
+      url: a.url,
+      buttons: [{ text: `🔗 ${t("telegram.magnet.open")}`, url: a.url }],
+      labels: { more: t("telegram.more"), less: t("telegram.less"), copy: t("telegram.copy"), copied: t("telegram.copied") },
+    };
+  };
+
+  const chats = magnetChats(admins);
+  const results = await Promise.all(chats.map((c) => attempt(() => c.send(card(c.locale)))));
+  const reached = results.filter(Boolean).length;
+
+  // Extra, and only once the message is known to have arrived: a repeated one would ring them again.
+  if (reached > 0) {
+    const pushes = async () => {
+      const devices = await subscriptionsOf(admins.map((r) => r.id));
+      await Promise.all(admins.map((r) => sendPush(devices.get(r.id) ?? [], cardToPush(card(r.locale as Locale)))));
+    };
+    void pushes().catch((err) => console.error("[magnet] push:", err));
+  }
+  return { chats: chats.length, reached };
 }

@@ -3,6 +3,7 @@
  * monitor: brands' service reminders and wallet balances, a minute after
  * start and then every six hours. Each reminder and warning is recorded in
  * the database, so restarts and repeated runs don't send it twice.
+ * Every minute it also checks that MagnetFood's server still reports in.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.DATABASE_URL) return;
@@ -13,4 +14,6 @@ export async function register() {
   setTimeout(runChecks, 60_000).unref();
   g.portalMonitorTimer = setInterval(runChecks, 6 * 60 * 60 * 1000);
   g.portalMonitorTimer.unref();
+  const { checkSilence } = await import("./lib/portal/integrations/magnet-alerts");
+  setInterval(checkSilence, 60_000).unref();
 }

@@ -12,6 +12,8 @@ import { directFiles, listRequests, listTasks, roundsOf, timeline, userNames, ty
 import { tidyDescription, titleFromDescription } from "../request-ai";
 import { toRichHtml } from "../richtext";
 import { attachmentResponse, maxUploadBytes, removeStored, saveInlineImage } from "../storage";
+import { magnetAlert, magnetChatCount } from "../notify";
+import { heartbeat, parseAlert } from "./magnet-alerts";
 
 /**
  * The server-to-server API behind the «پشتیبانی» section of MagnetFood's
@@ -21,8 +23,9 @@ import { attachmentResponse, maxUploadBytes, removeStored, saveInlineImage } fro
  *
  * MagnetFood's API is the only caller. It decides who in the restaurant may use
  * the section and sends the shared MAGNET_API_TOKEN; without that variable the
- * whole API is off. A path always names the restaurant, and everything
- * else in it is looked up inside that restaurant's project.
+ * whole API is off. A path names the restaurant, and everything else in it is
+ * looked up inside that restaurant's project; only "alerts" and "heartbeat",
+ * which are for MagnetFood's own team, name none (magnet-alerts.ts).
  */
 
 const BRAND = "magnet";
@@ -347,13 +350,26 @@ function outcome(res: { error: string } | { id: string }, status = 200) {
   return json(res, status);
 }
 
-/** `path` is what follows /api/integrations/magnet/, always "tenants/<id>/…". */
+/** `path` is what follows /api/integrations/magnet/: "tenants/<id>/…", "alerts" or "heartbeat". */
 export async function handleMagnet(req: Request, path: string[]): Promise<Response> {
   const ok = authorized(req);
   if (ok === null) return fail("disabled", 503);
   if (!ok) return fail("unauthorized", 401);
 
   const [root, tenant, area, id, verb, extra]: (string | undefined)[] = path;
+  if (path.length === 1 && req.method === "POST") {
+    if (root === "heartbeat") {
+      heartbeat();
+      return json({ ok: true, chats: await magnetChatCount() });
+    }
+    if (root === "alerts") {
+      const alert = parseAlert(await req.json().catch(() => null));
+      if (!alert) return fail("bad_alert", 422);
+      // Sent before the answer: MagnetFood keeps what did not arrive and sends it again.
+      const { chats, reached } = await magnetAlert(alert);
+      return chats > 0 && reached === 0 ? fail("not_delivered", 502) : json({ ok: true, chats: reached });
+    }
+  }
   if (root !== "tenants" || !tenant || !/^\d{1,12}$/.test(tenant) || extra !== undefined) return notFound();
   if (id !== undefined && area !== "ai" && !UUID_RE.test(id)) return notFound();
   const method = req.method;

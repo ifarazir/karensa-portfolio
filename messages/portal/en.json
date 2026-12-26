@@ -696,7 +696,14 @@
     "merged": "Two requests merged",
     "openBrand": "Brand page",
     "serviceExpiry": "Renewal reminder",
-    "lowBalance": "Wallet needs a top-up"
+    "lowBalance": "Wallet needs a top-up",
+    "magnet": {
+      "name": "MagnetFood",
+      "danger": "Urgent alert",
+      "warn": "Notice",
+      "success": "Resolved",
+      "open": "MagnetFood back office"
+    }
   },
   "telegramBot": {
     "cmdStart": "Link your portal account",

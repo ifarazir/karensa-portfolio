@@ -86,8 +86,15 @@ function textMessage(card: TelegramCard) {
   return body ? head + label + body : head;
 }
 
-/** Sends a card to `chatId`, or to the team's Bale chat when it is omitted. */
-export async function sendBaleCard(card: TelegramCard, chatId: string | null = baleTeamChatId()) {
+/**
+ * Sends a card to `chatId`, or to the team's Bale chat when it is omitted.
+ * Failures are logged, or thrown with `throwErrors` so the caller can act on them.
+ */
+export async function sendBaleCard(
+  card: TelegramCard,
+  chatId: string | null = baleTeamChatId(),
+  opts: { throwErrors?: boolean } = {},
+) {
   if (!baleConfigured() || !chatId) return;
   try {
     await sendWithFallback(keyboard(card, "bale", chatId), keyboard(card), (markup) =>
@@ -98,6 +105,7 @@ export async function sendBaleCard(card: TelegramCard, chatId: string | null = b
       }),
     );
   } catch (err) {
+    if (opts.throwErrors) throw err;
     console.error("[portal] bale failed:", err);
   }
 }
